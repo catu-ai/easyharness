@@ -51,15 +51,24 @@ type bootstrapResult struct {
 }
 
 func TestExistingBrowserBuildOutputsStayIgnored(t *testing.T) {
+	// An exported source tree may be inside an ignored directory of another repo.
+	workspace := support.NewWorkspace(t)
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + workspace.Root, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull}
+	init := support.RunCommand(t, workspace.Root, env, "git", "init", "--quiet", "--template=")
+	if init.ExitCode != 0 {
+		t.Fatalf("initialize ignore fixture: %s", init.CombinedOutput())
+	}
+	support.CopyPath(t, filepath.Join(support.RepoRoot(t), ".gitignore"), workspace.Path(".gitignore"))
+
 	ignored := []string{
 		"web/.DS_Store", "web/src/.DS_Store",
 		"web/node_modules/package/index.js", "web/src/node_modules/package/index.js",
 		"web/src/dist/index.html", "internal/ui/generated/build/index.html", "output/playwright/test.png",
 	}
-	args := []string{"git", "-c", "core.excludesFile=" + os.DevNull, "check-ignore", "--no-index"}
+	args := []string{"git", "check-ignore", "--no-index"}
 	args = append(args, ignored...)
 	// A new source file must still appear in a dirty-worktree check.
-	result := support.RunCommand(t, support.RepoRoot(t), nil, append(args, "web/src/source.ts")...)
+	result := support.RunCommand(t, workspace.Root, env, append(args, "web/src/source.ts")...)
 	if result.ExitCode != 0 || result.Stdout != strings.Join(ignored, "\n")+"\n" {
 		t.Fatalf("unexpected ignored paths (exit %d): %s", result.ExitCode, result.CombinedOutput())
 	}
