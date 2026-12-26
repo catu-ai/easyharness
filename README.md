@@ -78,8 +78,14 @@ When you or the agent need the current workflow position, use:
 harness status
 ```
 
-Run this in the worktree you want to inspect. The JSON result gives the
-current workflow position in `state.current_node`, a short summary, and
+Run this at the workspace root. If you run it or `harness repo init` in
+`src/` below an existing workspace, the CLI shows the root and stops.
+Change to that directory and retry. To give `src/` its own workspace,
+run `harness repo init --here --dry-run` there, then remove `--dry-run`
+to apply. A separate Git worktree never inherits the outer workspace.
+
+The JSON result of `harness status` gives the current workflow position
+in `state.current_node`, a short summary, and
 `next_actions`. Your agent can use it to resume work and explain what needs
 your attention.
 

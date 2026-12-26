@@ -310,7 +310,7 @@ func inferWorkdirForPath(path string) string {
 		}
 		return ""
 	}
-	if workdir := findWorkdirFromPath(path); workdir != "" {
+	if workdir, _, _ := FindWorkspace(filepath.Dir(path)); workdir != "" {
 		return workdir
 	}
 	clean := filepath.ToSlash(filepath.Clean(path))
@@ -320,23 +320,6 @@ func inferWorkdirForPath(path string) string {
 		}
 	}
 	return ""
-}
-
-func findWorkdirFromPath(path string) string {
-	dir := filepath.Dir(filepath.Clean(path))
-	for {
-		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(repoconfig.File))); err == nil {
-			return dir
-		}
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
 }
 
 func pathUnderRoot(path, root string) bool {

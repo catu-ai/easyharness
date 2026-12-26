@@ -49,6 +49,15 @@ Repo resources split into three managed surfaces:
 or refreshes instructions and skills, and creates `.harness/config.yaml` when
 it is missing, in one idempotent action.
 
+## Nested Workspaces
+
+The [workspace directory rule](./cli-contract.md#workspace-directory)
+applies to repo previews and writes alike. Inside an existing workspace,
+use `harness repo init --here` to start an independent workspace in the
+current directory. Use `harness repo config init --here` to create just
+its manifest. Both accept `--dry-run` for a read-only preview. Once the
+manifest exists, commands at that root work without `--here`.
+
 ## Commands
 
 ### `harness repo init`
