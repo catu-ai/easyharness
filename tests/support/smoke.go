@@ -126,15 +126,17 @@ func EnvWithOverrides(t *testing.T, overrides map[string]string) []string {
 
 func InstallerEnv(t *testing.T, overrides map[string]string) []string {
 	t.Helper()
+	InitializeInstallerCaches(t)
 
 	if overrides == nil {
 		overrides = map[string]string{}
 	}
 	if _, ok := overrides["GOCACHE"]; !ok {
-		overrides["GOCACHE"] = sharedInstallerGoCache(t)
+		overrides["GOCACHE"] = installerGoCache
 	}
-	if _, ok := overrides["GOFLAGS"]; !ok {
-		overrides["GOFLAGS"] = "-modcacherw"
+	// The fixture's temporary HOME would otherwise hide the modules we just downloaded.
+	if _, ok := overrides["GOMODCACHE"]; !ok {
+		overrides["GOMODCACHE"] = installerModuleCache
 	}
 	return EnvWithOverrides(t, overrides)
 }
@@ -255,16 +257,11 @@ func RequireSubstringOrder(t *testing.T, haystack, first, second string) {
 }
 
 var (
-	installerCacheOnce sync.Once
-	installerGoCache   string
-	installerCacheErr  error
+	installerCacheOnce   sync.Once
+	installerGoCache     string
+	installerModuleCache string
+	installerCacheErr    error
 )
-
-func sharedInstallerGoCache(t *testing.T) string {
-	t.Helper()
-	InitializeInstallerCaches(t)
-	return installerGoCache
-}
 
 func initializeSharedInstallerCaches() {
 	installerCacheOnce.Do(func() {
@@ -272,6 +269,12 @@ func initializeSharedInstallerCaches() {
 		if installerCacheErr != nil {
 			return
 		}
+		cache, err := runOutputWithTimeout(repoRoot(), "go", "env", "GOMODCACHE")
+		if err != nil {
+			installerCacheErr = fmt.Errorf("locate Go module cache: %w", err)
+			return
+		}
+		installerModuleCache = strings.TrimSpace(cache)
 		if _, err := runOutputWithTimeout(repoRoot(), "go", "mod", "download"); err != nil {
 			installerCacheErr = fmt.Errorf("warm installer Go module cache: %w", err)
 		}
