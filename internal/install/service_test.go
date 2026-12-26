@@ -932,6 +932,23 @@ func TestInstallSkillsRefreshesLegacyManagedSkillWithCRLFLineEndings(t *testing.
 	}
 }
 
+func TestCustomAgentErrorsNameFlagsAcceptedByTheCommand(t *testing.T) {
+	svc := testService(t.TempDir())
+	opts := Options{Agent: "claude", DryRun: true}
+	check := func(result Result, flag string) {
+		t.Helper()
+		if result.OK || len(result.Errors) != 1 || !strings.Contains(result.Errors[0].Message, " "+flag+" ") {
+			t.Fatalf("expected guidance for %s, got %#v", flag, result)
+		}
+	}
+	check(svc.Init(opts), "--instructions-file")
+	check(svc.InstallInstructions(opts), "--file")
+	opts.InstructionsFile = "CLAUDE.md"
+	check(svc.Init(opts), "--skills-dir")
+	check(svc.InstallInstructions(opts), "--dir")
+	check(svc.InstallSkills(opts), "--dir")
+}
+
 func TestInitSupportsExplicitOverrideTargetsForUnknownAgents(t *testing.T) {
 	root := t.TempDir()
 	result := testService(root).Init(Options{

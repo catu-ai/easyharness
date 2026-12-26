@@ -4,7 +4,6 @@ import (
 	"embed"
 	"io/fs"
 	"path"
-	"sort"
 	"strings"
 )
 
@@ -42,17 +41,4 @@ func SkillFiles() (map[string]string, error) {
 		return nil, err
 	}
 	return files, nil
-}
-
-func SortedSkillPaths() ([]string, error) {
-	files, err := SkillFiles()
-	if err != nil {
-		return nil, err
-	}
-	paths := make([]string, 0, len(files))
-	for filePath := range files {
-		paths = append(paths, filePath)
-	}
-	sort.Strings(paths)
-	return paths, nil
 }

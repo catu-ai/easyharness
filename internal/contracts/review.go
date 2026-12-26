@@ -444,6 +444,15 @@ type ReviewStartArtifacts struct {
 	// command and recorded in the review manifest.
 	ReviewedHeadSHA string `json:"reviewed_head_sha"`
 
+	// ParentRoundID identifies the review that a linked delta extends.
+	ParentRoundID string `json:"parent_round_id,omitempty"`
+
+	// AnchorSHA is the parent's reviewed commit for the delta comparison.
+	AnchorSHA string `json:"anchor_sha,omitempty"`
+
+	// UnresolvedBlockingFindings lists the parent findings to resolve by ID.
+	UnresolvedBlockingFindings []ReviewAggregateFinding `json:"unresolved_blocking_findings,omitempty"`
+
 	// Reviewer is the sole integrated reviewer handle for the round.
 	Reviewer *ReviewHandle `json:"reviewer,omitempty"`
 }

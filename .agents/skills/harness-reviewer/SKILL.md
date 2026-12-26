@@ -22,8 +22,8 @@ Cover the whole candidate and every Review Focus item. Check the approved
 goal, decisions, scope and acceptance, success and failure paths, state and
 permissions, test evidence, consistency of code, schemas, user and agent
 contracts and docs, residual risk and deferred work. Reproduce consequential
-claims where feasible. On a delta inspect the anchored changes and affected
-behavior, including whether earlier coverage still holds. Bounded advisors
+claims where feasible. On a delta compare `anchor_sha` to `reviewed_head_sha` and
+check whether earlier coverage still holds. Bounded advisors
 may investigate specific questions and report only to you.
 
 Report actionable defects with impact and a precise location. Continue past
@@ -43,7 +43,8 @@ Fill the supplied submission file. Findings may be empty.
 }
 ```
 
-For every targeted finding add a `resolutions` entry with `finding_id`,
+For each `artifacts.unresolved_blocking_findings` item, add a
+`resolutions` entry with its exact `finding_id`,
 `status` (`resolved` or `unresolved`) and supporting `details`. Submit it
 yourself with `harness review submit --round <id> --by <name> --input <path>`.
 Report the command result to the controller.

@@ -2,8 +2,8 @@
 
 ## Status
 
-Goal-oriented workflow is deferred to `v0.7.0`. It is not part of the current
-normative harness contract.
+The [goal-oriented profile](https://github.com/catu-ai/easyharness/issues/262)
+is deferred without a target release.
 
 The current CLI does not expose goal-oriented plan authoring, recognize
 `workflow_profile: goal_oriented`, or define checkpoint, scorecard, probe,
@@ -16,7 +16,7 @@ behavior.
 
 ## Deferred Direction
 
-The `v0.7.0` design may revisit objective-driven investigation where the
+A future design may revisit objective-driven investigation where the
 outcome is explicit but the execution path must adapt through evidence. That
 work should define the profile end to end before exposing it, including plan
 authoring, lint, execution, progress, review integration, archive, reopen,

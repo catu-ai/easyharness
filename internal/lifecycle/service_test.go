@@ -86,7 +86,7 @@ func TestArchiveMovesPlanAndUpdatesPointers(t *testing.T) {
 	if result.Artifacts == nil || result.Artifacts.FromSupplementsPath != "" || result.Artifacts.ToSupplementsPath != "" {
 		t.Fatalf("expected no supplements artifacts for markdown-only archive, got %#v", result.Artifacts)
 	}
-	if !containsActionDescription(result.NextAction, "Wait for explicit human merge approval only after status reaches `execution/finalize/await_merge`") {
+	if !containsActionDescription(result.NextAction, "At `execution/finalize/await_merge`, verify separate human authorization to merge") {
 		t.Fatalf("expected explicit human-approval archive guidance, got %#v", result.NextAction)
 	}
 	if !containsActionDescription(result.NextAction, "record publish evidence for the archived candidate while it remains in `execution/finalize/publish`") {

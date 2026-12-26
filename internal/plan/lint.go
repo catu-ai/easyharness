@@ -870,33 +870,6 @@ func parseCheckboxList(lines []string) ([]checkboxItem, error) {
 	return items, nil
 }
 
-func parseLevelThreeSections(lines []string) (map[string]*section, []string) {
-	sections := map[string]*section{}
-	order := make([]string, 0)
-	var current *section
-	for _, rawLine := range lines {
-		line := strings.TrimRight(rawLine, "\r")
-		if strings.HasPrefix(line, "### ") {
-			name := strings.TrimSpace(strings.TrimPrefix(line, "### "))
-			current = &section{name: name}
-			sections[name] = current
-			order = append(order, name)
-			continue
-		}
-		if current != nil {
-			current.lines = append(current.lines, line)
-		}
-	}
-	return sections, order
-}
-
-func hasPlaceholder(section *section, token string) bool {
-	if section == nil {
-		return false
-	}
-	return strings.EqualFold(strings.TrimSpace(strings.Join(section.lines, "\n")), token)
-}
-
 func hasRealDeferredItems(content string) bool {
 	trimmed := strings.TrimSpace(content)
 	if trimmed == "" {

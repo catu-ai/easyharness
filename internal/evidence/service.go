@@ -307,22 +307,6 @@ func LoadLatestSync(workdir, planStem string, revision int) (*SyncRecord, error)
 	return loadLatestRecord[SyncRecord](workdir, planStem, "sync", revision)
 }
 
-func loadRecord[T any](workdir, relPath string) (*T, error) {
-	if strings.TrimSpace(relPath) == "" {
-		return nil, nil
-	}
-	path := filepath.Join(workdir, filepath.FromSlash(relPath))
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var record T
-	if err := json.Unmarshal(data, &record); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
-	}
-	return &record, nil
-}
-
 func loadLatestRecord[T any](workdir, planStem, kind string, revision int) (*T, error) {
 	if strings.TrimSpace(planStem) == "" {
 		return nil, nil
@@ -482,10 +466,6 @@ func successResult(planPath, kind, recordID, summary string) Result {
 			{Command: nil, Description: "Run harness status to refresh the archived candidate summary and next actions."},
 		},
 	}
-}
-
-func invalidInputResult(kind string, err error) Result {
-	return errorResult("evidence submit", fmt.Sprintf("%s evidence input is invalid.", kind), []CommandError{{Path: "input", Message: err.Error()}})
 }
 
 func invalidInputIssuesResult(kind string, issues []CommandError) Result {

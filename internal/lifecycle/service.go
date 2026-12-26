@@ -288,7 +288,7 @@ func (s Service) Archive() Result {
 		{Command: nil, Description: "Commit and push the tracked plan change created by archiving before treating the candidate as truly waiting for merge approval."},
 		{Command: nil, Description: "Open or update the PR and record publish evidence for the archived candidate while it remains in `execution/finalize/publish`."},
 		{Command: nil, Description: "Record CI and sync evidence before expecting the candidate to advance to `execution/finalize/await_merge`."},
-		{Command: nil, Description: "Wait for explicit human merge approval only after status reaches `execution/finalize/await_merge`; green checks alone do not authorize merge."},
+		{Command: nil, Description: "At `execution/finalize/await_merge`, verify separate human authorization to merge. Passing checks alone grant no authority."},
 		{Command: nil, Description: "If new feedback or remote changes invalidate the archived candidate, reopen with `harness reopen --mode finalize-fix` for narrow repair or `harness reopen --mode new-step` when the change deserves a new unfinished step."},
 	}
 	if doc.UsesLightweightProfile() {
@@ -799,25 +799,6 @@ func topLevelSectionBody(body, sectionName string) (string, error) {
 	return strings.TrimSpace(body[searchStart:end]), nil
 }
 
-func parseLevelThreeSections(lines []string) (map[string][]string, []string) {
-	sections := map[string][]string{}
-	order := make([]string, 0)
-	current := ""
-	for _, rawLine := range lines {
-		line := strings.TrimRight(rawLine, "\r")
-		if strings.HasPrefix(line, "### ") {
-			current = strings.TrimSpace(strings.TrimPrefix(line, "### "))
-			order = append(order, current)
-			sections[current] = nil
-			continue
-		}
-		if current != "" {
-			sections[current] = append(sections[current], line)
-		}
-	}
-	return sections, order
-}
-
 func renderEditablePlan(frontmatter plan.Frontmatter, body string) (string, error) {
 	data, err := yaml.Marshal(frontmatter)
 	if err != nil {
@@ -825,16 +806,6 @@ func renderEditablePlan(frontmatter plan.Frontmatter, body string) (string, erro
 	}
 	canonicalBody := strings.TrimRight(strings.TrimLeft(body, "\n"), "\r\n")
 	return fmt.Sprintf("---\n%s---\n\n%s\n", string(data), canonicalBody), nil
-}
-
-func missingArchiveSummaryLabels(content string, labels []string) []string {
-	missing := make([]string, 0)
-	for _, label := range labels {
-		if !strings.Contains(content, "- "+label+":") {
-			missing = append(missing, label)
-		}
-	}
-	return missing
 }
 
 func stripLabeledLines(content string, labels []string) string {
@@ -910,7 +881,7 @@ func cloneState(state *runstate.State) *runstate.State {
 func reopenNextActionDescription(mode string, coordinated bool) string {
 	if mode == "new-step" {
 		if coordinated {
-			return "Add or reopen a subplan for the reopened scope, then continue coordinated implementation."
+			return "Add a new sibling subplan for the reopened scope, then complete its steps and result."
 		}
 		return "Add a new unfinished step for the reopened scope, then continue implementation from that new step."
 	}

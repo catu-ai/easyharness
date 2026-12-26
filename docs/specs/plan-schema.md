@@ -80,7 +80,7 @@ revision, and update state do not belong in tracked frontmatter.
 Standard plans omit `workflow_profile`. An explicitly approved `XXS`
 lightweight plan uses `workflow_profile: lightweight`. A root that coordinates
 multiple agent-owned workstreams uses `workflow_profile: coordinated`.
-Goal-oriented authoring and execution remain deferred to `v0.7.0`.
+Goal-oriented work uses the standard plan until a dedicated profile is defined.
 
 ## Canonical Body
 

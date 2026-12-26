@@ -76,18 +76,6 @@ type CoordinatedProgress struct {
 	Waiting   int
 }
 
-func LoadSubplanFile(path string) (*SubplanDocument, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	doc, issues := parseAndValidateSubplanContent(path, content)
-	if len(issues) > 0 {
-		return nil, fmt.Errorf("%s: %s", issues[0].Path, issues[0].Message)
-	}
-	return doc, nil
-}
-
 func LoadCoordinatedPackage(rootPath string) (*CoordinatedPackage, error) {
 	root, err := LoadFile(rootPath)
 	if err != nil {

@@ -844,7 +844,7 @@ func TestStatusRemoteAssessmentRecoversReadyMergedPRIntoLand(t *testing.T) {
 	}
 	for _, action := range result.NextAction {
 		if strings.Contains(action.Description, "repair or replace the publish handoff") ||
-			strings.Contains(action.Description, "Wait for explicit human approval before merging") ||
+			strings.Contains(action.Description, "Verify separate human authorization to merge") ||
 			(action.Command != nil && *action.Command == "harness evidence refresh") {
 			t.Fatalf("merged PR must not suggest publish repair, another merge, or evidence refresh, got %#v", result.NextAction)
 		}
@@ -2270,10 +2270,6 @@ func mustJSONBytes(t *testing.T, value any) []byte {
 	return data
 }
 
-func reviewIntPtr(value int) *int {
-	return &value
-}
-
 func initCommittedGitCandidate(t *testing.T, root string) string {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".local/\n"), 0o644); err != nil {
@@ -2362,41 +2358,6 @@ func commitStatusCandidate(t *testing.T, root, message string) {
 			t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, output)
 		}
 	}
-}
-
-func writeReviewManifest(t *testing.T, root, planStem, roundID string, payload map[string]any) {
-	t.Helper()
-	dir := filepath.Join(root, ".local", "harness", "plans", planStem, "reviews", roundID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("mkdir manifest dir: %v", err)
-	}
-	data, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatalf("marshal manifest: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), data, 0o644); err != nil {
-		t.Fatalf("write manifest: %v", err)
-	}
-}
-
-func writeReviewAggregate(t *testing.T, root, planStem, roundID string, payload map[string]any) {
-	t.Helper()
-	dir := filepath.Join(root, ".local", "harness", "plans", planStem, "reviews", roundID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("mkdir aggregate dir: %v", err)
-	}
-	data, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatalf("marshal aggregate: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "aggregate.json"), data, 0o644); err != nil {
-		t.Fatalf("write aggregate: %v", err)
-	}
-}
-
-func completeFirstStep(content string) string {
-	content = replaceOnce(content, "- Done: [ ]", "- Done: [x]")
-	return content
 }
 
 func completeAllSteps(content string, archiveReady bool) string {

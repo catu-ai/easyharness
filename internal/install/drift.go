@@ -25,11 +25,11 @@ func (d RepoBootstrapDrift) Stale() bool {
 // selected agent without mutating any files.
 func (s Service) InspectRepoBootstrapDrift(agent string) (RepoBootstrapDrift, error) {
 	agent = normalizeAgent(agent)
-	instructionsFile, err := s.resolveInstructionsFile(agent, ScopeRepo, "")
+	instructionsFile, err := s.resolveInstructionsFile(agent, ScopeRepo, "", "--instructions-file")
 	if err != nil {
 		return RepoBootstrapDrift{}, err
 	}
-	skillsDir, err := s.resolveSkillsDir(agent, ScopeRepo, "")
+	skillsDir, err := s.resolveSkillsDir(agent, ScopeRepo, "", "--skills-dir")
 	if err != nil {
 		return RepoBootstrapDrift{}, err
 	}

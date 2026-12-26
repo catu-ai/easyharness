@@ -57,7 +57,6 @@ func TestReviewWorkflowWithBuiltBinary(t *testing.T) {
 	if blocked.Review.Decision != "changes_requested" || len(blocked.Review.BlockingFindings) != 1 {
 		t.Fatalf("expected blocking submission to decide the round immediately, got %#v", blocked)
 	}
-	findingID := blocked.Review.BlockingFindings[0].FindingID
 	assertNode(t, runStatus(t, workspace.Root), "execution/finalize/fix")
 
 	workspace.WriteFile(t, "candidate/narrow-fix.txt", []byte("fixed\n"))
@@ -65,13 +64,16 @@ func TestReviewWorkflowWithBuiltBinary(t *testing.T) {
 	if !strings.HasSuffix(delta.Artifacts.RoundID, "-delta") {
 		t.Fatalf("expected inferred linked delta after a narrow repair, got %#v", delta)
 	}
-	deltaManifest := support.ReadJSONFile[reviewManifest](t, reviewRoundArtifactPath(workspace.Root, planStem, delta.Artifacts.RoundID, "manifest.json"))
-	if deltaManifest.Kind != "delta" || deltaManifest.AnchorSHA != full.Artifacts.ReviewedHeadSHA {
-		t.Fatalf("expected delta anchored to the full review, got %#v", deltaManifest)
+	if delta.Artifacts.AnchorSHA != full.Artifacts.ReviewedHeadSHA || delta.Artifacts.ParentRoundID != full.Artifacts.RoundID {
+		t.Fatalf("expected delta handoff anchored to the full review, got %#v", delta.Artifacts)
+	}
+	findings := delta.Artifacts.UnresolvedBlockingFindings
+	if len(findings) != 1 || findings[0].FindingID != blocked.Review.BlockingFindings[0].FindingID || findings[0].Details != "The complete candidate needs a narrow repair." {
+		t.Fatalf("expected outstanding finding details in the delta handoff, got %#v", findings)
 	}
 
 	passing := submitReview(t, workspace, delta.Artifacts.RoundID, "integrated-reviewer", "The narrow repair closes the finding.", nil, []map[string]any{{
-		"finding_id": findingID, "status": "resolved", "details": "The committed repair removes the defect.",
+		"finding_id": findings[0].FindingID, "status": "resolved", "details": "The committed repair removes the defect.",
 	}})
 	if passing.Review.Decision != "pass" || len(passing.Review.UnresolvedFindingIDs) != 0 {
 		t.Fatalf("expected linked repair submission to complete coverage, got %#v", passing)

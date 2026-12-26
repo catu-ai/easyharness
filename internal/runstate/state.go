@@ -259,10 +259,6 @@ func EvidenceKindDir(workdir, planStem, kind string) string {
 	return PlanRuntimePath(workdir, planStem, "evidence", kind)
 }
 
-func LightweightArchivedPlansDir(workdir string) string {
-	return filepath.Join(RuntimeRoot(workdir), "plans", "archived")
-}
-
 func CurrentRevision(state *State) int {
 	if state == nil || state.Revision <= 0 {
 		return 1
@@ -298,60 +294,6 @@ func EffectiveReviewDecision(workdir, planStem string, round *ReviewRound) (stri
 		return decision, true, nil
 	}
 	return "", false, nil
-}
-
-func EffectiveReviewTitle(workdir, planStem string, round *ReviewRound) (string, bool, error) {
-	if round == nil || strings.TrimSpace(round.RoundID) == "" {
-		return "", false, nil
-	}
-
-	path := filepath.Join(ReviewRoundDir(workdir, planStem, round.RoundID), "manifest.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", false, nil
-		}
-		return "", false, fmt.Errorf("read manifest.json for %s: %w", round.RoundID, err)
-	}
-
-	var manifest reviewManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return "", false, fmt.Errorf("parse manifest.json for %s: %w", round.RoundID, err)
-	}
-	if reviewTitle := strings.TrimSpace(manifest.ReviewTitle); reviewTitle != "" {
-		return reviewTitle, true, nil
-	}
-	return "", false, nil
-}
-
-func EffectiveReviewStep(workdir, planStem string, round *ReviewRound) (int, bool, error) {
-	if round == nil {
-		return 0, false, nil
-	}
-	if round.Step != nil {
-		return *round.Step, true, nil
-	}
-	if strings.TrimSpace(round.RoundID) == "" {
-		return 0, false, nil
-	}
-
-	path := filepath.Join(ReviewRoundDir(workdir, planStem, round.RoundID), "manifest.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return 0, false, nil
-		}
-		return 0, false, fmt.Errorf("read manifest.json for %s: %w", round.RoundID, err)
-	}
-
-	var manifest reviewManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return 0, false, fmt.Errorf("parse manifest.json for %s: %w", round.RoundID, err)
-	}
-	if manifest.Step != nil {
-		return *manifest.Step, true, nil
-	}
-	return 0, false, nil
 }
 
 func EffectiveReviewRevision(workdir, planStem string, round *ReviewRound) (int, bool, error) {
