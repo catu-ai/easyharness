@@ -63,8 +63,12 @@ Run workflow and repo commands at the workspace root. Starting at the
 physical working directory, check each directory for `.harness/config.yaml`,
 even if invalid. Without a manifest, a `docs/plans/active/*.md` plan or
 `.local/harness/current-plan.json` also identifies a workspace. The closest
-match wins. Check the directory containing a `.git` file or directory and
-stop there. If nothing matches, use the caller's directory.
+match wins. Paths explicitly configured by the enclosing manifest belong
+to that workspace. For example, a runtime at `work/.local/harness` does
+not establish a second workspace in `work/`.
+
+Check the directory containing a `.git` file or directory and stop there.
+If nothing matches, use the caller's directory.
 
 When a parent owns the workspace, fail before taking a snapshot or writing.
 Workflow commands include the root and retry guidance in the JSON error.

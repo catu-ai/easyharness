@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/catu-ai/easyharness/internal/contracts"
+	"github.com/catu-ai/easyharness/internal/runstate"
 	"github.com/catu-ai/easyharness/tests/support"
 )
 
@@ -83,16 +84,32 @@ func TestWorkspaceNestedConfigOnly(t *testing.T) {
 func TestWorkspaceRetryInConfigFreeChild(t *testing.T) {
 	w := support.NewWorkspace(t)
 	w.WriteFile(t, ".harness/config.yaml", []byte("version: 1\n"))
-	w.WriteFile(t, "child/src/main.go", nil)
-	child := w.Path("child")
+	checkWorkspaceRetry(t, w, "child/", "docs/plans/active/", "docs/plans/archived/")
+}
+
+func TestWorkspaceRetryWithConfiguredRuntimeBelowRoot(t *testing.T) {
+	w := support.NewWorkspace(t)
+	w.WriteFile(t, ".harness/config.yaml", []byte(`version: 1
+paths:
+  plans:
+    active: work/open
+    archived: work/done
+  local_runtime: work/.local/harness
+`))
+	checkWorkspaceRetry(t, w, "", "work/open/", "work/done/")
+}
+
+func checkWorkspaceRetry(t *testing.T, w *support.Workspace, prefix, activeDir, archivedDir string) {
+	t.Helper()
 	const name = "2026-12-26-local.md"
-	const active = "docs/plans/active/" + name
-	const archived = "docs/plans/archived/" + name
-	support.RequireSuccess(t, support.Run(t, child, "plan", "template", "--size", "S", "--output", active))
+	active, archived := activeDir+name, archivedDir+name
+	owner := w.Path(prefix)
+	w.WriteFile(t, prefix+"src/main.go", nil)
+	support.RequireSuccess(t, support.Run(t, owner, "plan", "template", "--size", "S", "--output", active))
 
 	checkRetry := func(want string) {
 		t.Helper()
-		rejected := support.Run(t, w.Path("child/src"), "status")
+		rejected := support.Run(t, w.Path(prefix+"src"), "status")
 		support.RequireExitCode(t, rejected, 1)
 		result := support.RequireJSONResult[contracts.StatusResult](t, rejected)
 		if result.Artifacts == nil || result.Artifacts.ProjectRoot == "" {
@@ -105,8 +122,11 @@ func TestWorkspaceRetryInConfigFreeChild(t *testing.T) {
 		}
 	}
 	checkRetry("plan")
+	support.RequireSuccess(t, support.Run(t, owner, "plan", "approve", "--by", "human"))
+	support.RequireSuccess(t, support.Run(t, owner, "execute", "start"))
+	checkRetry("execution/step-1/implement")
 
-	path := w.Path("child/" + active)
+	path := w.Path(prefix + active)
 	support.CheckAllAcceptanceCriteria(t, path)
 	support.CompleteStep(t, path, 1)
 	support.CompleteStep(t, path, 2)
@@ -119,8 +139,10 @@ func TestWorkspaceRetryInConfigFreeChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	data = append(data, "\n- Archived At: 2026-12-27T00:00:00Z\n- Revision: 1\n"...)
-	archivedPath := w.WriteFile(t, "child/"+archived, data)
-	w.WriteJSON(t, "child/.local/harness/current-plan.json", map[string]string{"plan_path": archived})
+	archivedPath := w.WriteFile(t, prefix+archived, data)
+	if _, err := runstate.SaveCurrentPlan(owner, archived); err != nil {
+		t.Fatal(err)
+	}
 	checkRetry("execution/finalize/publish")
-	support.RequireSuccess(t, support.Run(t, child, "plan", "lint", archivedPath))
+	support.RequireSuccess(t, support.Run(t, owner, "plan", "lint", archivedPath))
 }

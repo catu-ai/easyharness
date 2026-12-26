@@ -301,3 +301,17 @@ func writeTestFileContent(t *testing.T, path, content string) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
+
+func TestDetectCurrentPathKeepsConfiguredActiveRootWithDefaultSuffix(t *testing.T) {
+	root := t.TempDir()
+	writeTestFileContent(t, filepath.Join(root, ".harness/config.yaml"), `version: 1
+paths:
+  plans:
+    active: pkg/docs/plans/active
+`)
+	writeTestFile(t, filepath.Join(root, "pkg/docs/plans/active/2026-12-26-same.md"))
+	writeTestFile(t, filepath.Join(root, "docs/plans/archived/2026-12-26-same.md"))
+	if _, err := DetectCurrentPath(root); err == nil || !strings.Contains(err.Error(), "must remain unique") {
+		t.Fatalf("expected a conflict with the archive in the configured workspace, got %v", err)
+	}
+}
