@@ -1,38 +1,21 @@
 ---
 name: harness-land
-description: Merge an archived candidate after explicit human approval and complete required post-merge bookkeeping.
+description: Merge an explicitly approved candidate and finish post-merge bookkeeping. Use only with human merge approval.
 ---
 
 # Harness Land
 
-## Authority
+At `execution/finalize/await_merge`, verify explicit merge approval, PR
+identity, current CI, sync and mergeability. Resolve drift before merging.
+Return to `harness-execute` if the candidate needs repair.
 
-Use this skill only after the human explicitly approves merge and `harness
-status` reports `execution/finalize/await_merge`. If the candidate is no longer
-valid, reopen it and return to `harness-execute` instead of merging.
+Merge using the agreed repository strategy. Immediately record the actual
+merge with `harness land --pr <url> [--commit <sha>]` before cleanup or
+checkout changes. On resume after a merge, verify the forge record and
+continue outstanding bookkeeping without merging twice.
 
-## Land
-
-1. Verify the recorded PR, current CI, sync, and mergeability facts.
-2. Merge using the repository's preferred strategy unless the human specifies
-   another.
-3. Immediately record merge confirmation, before local branch cleanup or
-   checkout changes. Squash, rebase, and merge-commit strategies selected by
-   the repository are all valid:
-
-   ```bash
-   harness land --pr <url> [--commit <sha>]
-   ```
-
-4. Rely on the forge's merge record by default. Add a PR comment or issue update
-   only when unresolved or partial work, deployment or release results, or
-   material post-merge context needs a durable handoff. Close fully resolved
-   issues when that is semantically correct and the forge has not already done
-   so; leave explicit pointers for partial or deferred work.
-5. Finish local branch cleanup and sync.
-6. Run `harness land complete` only after required bookkeeping is done. Confirm
-   `harness status` returns to `idle` with landed context preserved.
-
-Do not merge without explicit approval, edit the archived plan to add merge
-metadata, manufacture a no-information land comment, silently close partial
-issues, or complete land before its durable bookkeeping is finished.
+Leave a durable update only where material context or unfinished work needs
+it. Close only fully resolved issues. Finish authorized cleanup and sync,
+then run `harness land complete`. Confirm idle status and landed context.
+Tell the user what landed, where and what remains. Distinguish a merge from
+a release or deployment.

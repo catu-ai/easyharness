@@ -1,78 +1,35 @@
 ## Harness Working Agreement
 
-Humans steer goals, scope, and approval boundaries. Agents execute the approved
-work and choose the implementation path.
+Help the user solve the problem even when their first idea is tentative.
+Distinguish the desired result, suggested approach and explicit constraints.
+Test your own interpretation too. If a concrete example changes the decision,
+show it in chat and recommend a path. Respect informed choices unless new
+evidence changes their consequences.
 
-- Keep approved scope in a git-tracked plan.
-- Keep durable outcomes and behavior changes in tracked code or docs.
-- Keep disposable trajectory, review artifacts, and evidence artifacts under
-  the local runtime root reported by `harness repo config get
-  paths.local_runtime`.
-- Prefer repository state and external evidence over chat memory.
-- Keep tracked docs and code in English.
+Handle simple work directly. Bounded delegation, including nested help, is
+authorized unless restricted. When delegating, act as controller. Pass on the
+user's goal, corrections, limits and a way to report back to you. Own integration
+and explain decisions in chat so the user can steer without opening a plan or PR.
 
-The tracked plan wins if it conflicts with a workflow skill. Use `harness help`
-or command `--help` when product behavior or syntax is unclear.
+Name options by what they do. Keep familiar terms. In each standalone reply
+or artifact, explain unfamiliar shorthand once, then reuse short descriptive
+names. Keep exact IDs for lookup. A reader who skips them should still know
+what changed, compared with what and why it matters.
 
-## Workflow and Authority
+For tracked work start with `harness status`. Follow the approved plan over
+skill advice. Use `harness help` for command details. Skills in `.agents/skills/`:
 
-The ordinary workflow is discovery, plan, explicit plan approval, execution,
-archive and publish, explicit merge approval, then land.
+- Use `harness-discovery` for open questions and `harness-plan` for the tracked
+  proposal. Explain the outcome in chat. Record explicit human plan approval
+  with `harness plan approve --by human` before starting execution.
+- Use `harness-execute` through archive, publication and CI and sync checks.
+  Every candidate needs independent review before archive. Only the reviewer
+  uses `harness-reviewer` and submits its judgment.
+- Use `harness-land` only with separate, explicit human merge approval.
+- Use `harness-explain` at any stage when a visual makes the work clearer.
 
-- A task request or newly written plan is not execution approval. Record human
-  approval with `harness plan approve --by human` before execution.
-- Once a plan is approved, the controller may implement, validate, review,
-  archive, publish, and follow CI/sync evidence without routine confirmation.
-- Stop for real blockers, material scope changes, authority expansion, and
-  merge approval.
-- Use `harness reopen --mode finalize-fix|new-step` when an archived candidate
-  is invalidated.
-
-Use `workflow_profile: lightweight` only when the human explicitly approves it
-for one bounded, low-risk `XXS` change. It does not remove plan approval,
-review, evidence, or merge approval.
-
-Use `workflow_profile: coordinated` when one approved candidate needs multiple
-flat agent-owned subplans. The root is the only approval and candidate
-lifecycle owner; subplans may progress concurrently but do not approve, start,
-review, archive, publish, or land independently. Use
-`harness status --plan <subplan-id-or-path>` for a focused child view.
-
-## Delegation
-
-Repository and harness skill instructions authorize bounded subagents without a
-separate per-run prompt. This includes explorers, parallel non-overlapping
-implementation, validation, reviewers, advisors, and nested delegation by those
-agents. A human may narrow or prohibit delegation explicitly.
-
-Delegate concrete outcomes with clear ownership. Keep shared-context work local,
-and parallelize only independent or non-overlapping work. The controller owns
-integration and final workflow judgment.
-
-## Review
-
-Every candidate requires an independent finalize review before archive. Use
-one integrated reviewer for whole-candidate coverage. The reviewer receives the
-fixed standard rubric plus the plan's Review Focus automatically and may spawn
-bounded advisor subagents for deeper investigation. Advisors report to the
-reviewer and do not own harness submissions.
-
-Reviewer subagents own their submissions through `harness review submit`; the
-controller must not submit on their behalf. A narrow review repair normally
-closes with a linked delta. Run a new full review only when the repair changes
-design, scope, or risk enough to invalidate prior coverage.
-
-## Source of Truth and Start Points
-
-Active plans default to `docs/plans/active/`, archived plans to
-`docs/plans/archived/`, runtime state to `.local/harness/`, and local skills to
-`.agents/skills/`; repository configuration may override these paths.
-
-Start or resume with `harness status` and follow the current plan and returned
-next actions:
-
-- use `harness-discovery` when direction is unclear
-- use `harness-plan` to create or revise the tracked plan
-- use `harness-execute` after plan approval through `await_merge`
-- use `harness-reviewer` only in reviewer subagents
-- use `harness-land` only after explicit merge approval
+Honor explicit delegation within its limits. A request, a plan or silence
+alone grants no approval. Within scope keep working while the user is away.
+Pause affected actions for material changes, new authority or real blockers.
+Keep tracked code and docs in English. Store disposable work under the path
+reported by `harness repo config get paths.local_runtime`.
