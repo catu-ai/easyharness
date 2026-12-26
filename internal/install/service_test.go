@@ -270,7 +270,7 @@ version: 1
 		"-    archived: workflow/plans/done",
 		"+    active: workflow/plans/open",
 		"+    archived: workflow/plans/done",
-		"+  local_runtime: tmp/harness-runtime",
+		"\n   local_runtime: tmp/harness-runtime\n",
 	} {
 		if !strings.Contains(diff, want) {
 			t.Fatalf("expected diff to contain %q, got:\n%s", want, diff)
@@ -406,7 +406,7 @@ func TestRepoSkillsAndInstructionsSurfaceInvalidConfigWarnings(t *testing.T) {
 	}
 	svc := testService(root)
 
-	skills := svc.InstallSkills(Options{DryRun: true})
+	skills, _ := svc.Manage(ResourceSkills, OperationInstall, Options{DryRun: true}, false)
 	if !skills.OK {
 		t.Fatalf("expected skills install dry-run success, got %#v", skills)
 	}
@@ -414,7 +414,7 @@ func TestRepoSkillsAndInstructionsSurfaceInvalidConfigWarnings(t *testing.T) {
 		t.Fatalf("expected skills invalid-config warning, got %#v", skills.Warnings)
 	}
 
-	instructions := svc.InstallInstructions(Options{DryRun: true})
+	instructions, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{DryRun: true}, false)
 	if !instructions.OK {
 		t.Fatalf("expected instructions install dry-run success, got %#v", instructions)
 	}
@@ -434,7 +434,7 @@ func TestUserScopeSkillsAndInstructionsIgnoreRepoConfigWarnings(t *testing.T) {
 	}
 	svc := testService(root)
 
-	skills := svc.InstallSkills(Options{Scope: ScopeUser, DryRun: true})
+	skills, _ := svc.Manage(ResourceSkills, OperationInstall, Options{Scope: ScopeUser, DryRun: true}, false)
 	if !skills.OK {
 		t.Fatalf("expected user-scope skills install dry-run success, got %#v", skills)
 	}
@@ -442,7 +442,7 @@ func TestUserScopeSkillsAndInstructionsIgnoreRepoConfigWarnings(t *testing.T) {
 		t.Fatalf("expected user-scope skills to ignore repo config warnings, got %#v", skills.Warnings)
 	}
 
-	instructions := svc.InstallInstructions(Options{Scope: ScopeUser, DryRun: true})
+	instructions, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{Scope: ScopeUser, DryRun: true}, false)
 	if !instructions.OK {
 		t.Fatalf("expected user-scope instructions install dry-run success, got %#v", instructions)
 	}
@@ -569,7 +569,7 @@ func TestInspectRepoBootstrapDriftReportsStaleManagedInstructionsAndSkills(t *te
 func TestInspectRepoBootstrapDriftReportsUnexpectedManagedSkillPackages(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallSkills(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceSkills, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("install skills failed: %#v", result)
 	}
 
@@ -605,7 +605,7 @@ func TestInspectRepoBootstrapDriftReportsUnexpectedManagedSkillPackages(t *testi
 func TestInspectRepoBootstrapDriftReportsMissingPackageFromInstalledManagedSet(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallSkills(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceSkills, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("install skills failed: %#v", result)
 	}
 	if err := os.RemoveAll(filepath.Join(root, ".agents/skills/harness-plan")); err != nil {
@@ -640,7 +640,7 @@ func TestInstallSkillsRejectsNonManagedConflicts(t *testing.T) {
 		t.Fatalf("write conflict skill: %v", err)
 	}
 
-	result := testService(root).InstallSkills(Options{})
+	result, _ := testService(root).Manage(ResourceSkills, OperationInstall, Options{}, false)
 	if result.OK {
 		t.Fatalf("expected managed conflict failure, got %#v", result)
 	}
@@ -652,7 +652,7 @@ func TestInstallSkillsRejectsNonManagedConflicts(t *testing.T) {
 func TestUninstallSkillsRemovesManagedPackagesButLeavesCustomOnes(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallSkills(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceSkills, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("install skills failed: %#v", result)
 	}
 
@@ -673,7 +673,7 @@ func TestUninstallSkillsRemovesManagedPackagesButLeavesCustomOnes(t *testing.T) 
 		t.Fatalf("write custom skill: %v", err)
 	}
 
-	result := svc.UninstallSkills(Options{})
+	result, _ := svc.Manage(ResourceSkills, OperationUninstall, Options{}, false)
 	if !result.OK {
 		t.Fatalf("expected uninstall success, got %#v", result)
 	}
@@ -689,11 +689,11 @@ func TestUninstallSkillsRemovesManagedPackagesButLeavesCustomOnes(t *testing.T) 
 func TestUninstallInstructionsDeletesFileWhenOnlyManagedContentRemains(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallInstructions(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("install instructions failed: %#v", result)
 	}
 
-	result := svc.UninstallInstructions(Options{})
+	result, _ := svc.Manage(ResourceInstructions, OperationUninstall, Options{}, false)
 	if !result.OK {
 		t.Fatalf("expected uninstall instructions success, got %#v", result)
 	}
@@ -708,7 +708,7 @@ func TestUninstallInstructionsDeletesFileWhenOnlyManagedContentRemains(t *testin
 func TestUninstallInstructionsPreservesUserContentAroundManagedBlock(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallInstructions(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("install instructions failed: %#v", result)
 	}
 
@@ -731,7 +731,7 @@ func TestUninstallInstructionsPreservesUserContentAroundManagedBlock(t *testing.
 		t.Fatalf("write mixed-content AGENTS.md: %v", err)
 	}
 
-	result := svc.UninstallInstructions(Options{})
+	result, _ := svc.Manage(ResourceInstructions, OperationUninstall, Options{}, false)
 	if !result.OK {
 		t.Fatalf("expected uninstall instructions success, got %#v", result)
 	}
@@ -752,7 +752,7 @@ func TestUninstallInstructionsPreservesUserContentAroundManagedBlock(t *testing.
 func TestInstallInstructionsDryRunDoesNotWrite(t *testing.T) {
 	root := t.TempDir()
 
-	result := testService(root).InstallInstructions(Options{DryRun: true})
+	result, _ := testService(root).Manage(ResourceInstructions, OperationInstall, Options{DryRun: true}, false)
 	if !result.OK {
 		t.Fatalf("expected dry-run success, got %#v", result)
 	}
@@ -774,7 +774,7 @@ func TestInstallSkillsRejectsExistingUnmanagedDirectoryWithoutSkillFile(t *testi
 		t.Fatalf("write unmanaged file: %v", err)
 	}
 
-	result := testService(root).InstallSkills(Options{})
+	result, _ := testService(root).Manage(ResourceSkills, OperationInstall, Options{}, false)
 	if result.OK {
 		t.Fatalf("expected unmanaged-directory conflict, got %#v", result)
 	}
@@ -784,7 +784,7 @@ func TestSkillsUserScopeUsesCodexHomeAndUninstallsManagedPackages(t *testing.T) 
 	root := t.TempDir()
 	svc := testService(root)
 
-	installResult := svc.InstallSkills(Options{Scope: ScopeUser})
+	installResult, _ := svc.Manage(ResourceSkills, OperationInstall, Options{Scope: ScopeUser}, false)
 	if !installResult.OK {
 		t.Fatalf("user-scope install failed: %#v", installResult)
 	}
@@ -793,7 +793,7 @@ func TestSkillsUserScopeUsesCodexHomeAndUninstallsManagedPackages(t *testing.T) 
 		t.Fatalf("expected user-scope skill install, err=%v", err)
 	}
 
-	uninstallResult := svc.UninstallSkills(Options{Scope: ScopeUser})
+	uninstallResult, _ := svc.Manage(ResourceSkills, OperationUninstall, Options{Scope: ScopeUser}, false)
 	if !uninstallResult.OK {
 		t.Fatalf("user-scope uninstall failed: %#v", uninstallResult)
 	}
@@ -821,7 +821,7 @@ func TestSkillsUserScopeRejectsNonManagedConflicts(t *testing.T) {
 		t.Fatalf("write user-scope conflict skill: %v", err)
 	}
 
-	result := testService(root).InstallSkills(Options{Scope: ScopeUser})
+	result, _ := testService(root).Manage(ResourceSkills, OperationInstall, Options{Scope: ScopeUser}, false)
 	if result.OK {
 		t.Fatalf("expected user-scope conflict failure, got %#v", result)
 	}
@@ -831,7 +831,7 @@ func TestInstructionsUserScopeUsesCodexHomeAndUninstallsManagedBlock(t *testing.
 	root := t.TempDir()
 	svc := testService(root)
 
-	installResult := svc.InstallInstructions(Options{Scope: ScopeUser})
+	installResult, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{Scope: ScopeUser}, false)
 	if !installResult.OK {
 		t.Fatalf("user-scope instructions install failed: %#v", installResult)
 	}
@@ -844,7 +844,7 @@ func TestInstructionsUserScopeUsesCodexHomeAndUninstallsManagedBlock(t *testing.
 		t.Fatalf("expected versioned managed block, got:\n%s", data)
 	}
 
-	uninstallResult := svc.UninstallInstructions(Options{Scope: ScopeUser})
+	uninstallResult, _ := svc.Manage(ResourceInstructions, OperationUninstall, Options{Scope: ScopeUser}, false)
 	if !uninstallResult.OK {
 		t.Fatalf("user-scope instructions uninstall failed: %#v", uninstallResult)
 	}
@@ -875,11 +875,11 @@ func TestInstructionsUserScopePreservesUserOwnedContent(t *testing.T) {
 		t.Fatalf("write user-owned AGENTS.md: %v", err)
 	}
 
-	installResult := svc.InstallInstructions(Options{Scope: ScopeUser})
+	installResult, _ := svc.Manage(ResourceInstructions, OperationInstall, Options{Scope: ScopeUser}, false)
 	if !installResult.OK {
 		t.Fatalf("user-scope instructions install failed: %#v", installResult)
 	}
-	uninstallResult := svc.UninstallInstructions(Options{Scope: ScopeUser})
+	uninstallResult, _ := svc.Manage(ResourceInstructions, OperationUninstall, Options{Scope: ScopeUser}, false)
 	if !uninstallResult.OK {
 		t.Fatalf("user-scope instructions uninstall failed: %#v", uninstallResult)
 	}
@@ -900,7 +900,7 @@ func TestInstructionsUserScopePreservesUserOwnedContent(t *testing.T) {
 func TestInstallSkillsRefreshesLegacyManagedSkillWithCRLFLineEndings(t *testing.T) {
 	root := t.TempDir()
 	svc := testService(root)
-	if result := svc.InstallSkills(Options{}); !result.OK {
+	if result, _ := svc.Manage(ResourceSkills, OperationInstall, Options{}, false); !result.OK {
 		t.Fatalf("initial install failed: %#v", result)
 	}
 
@@ -918,7 +918,7 @@ func TestInstallSkillsRefreshesLegacyManagedSkillWithCRLFLineEndings(t *testing.
 		t.Fatalf("write CRLF legacy skill: %v", err)
 	}
 
-	result := svc.InstallSkills(Options{})
+	result, _ := svc.Manage(ResourceSkills, OperationInstall, Options{}, false)
 	if !result.OK {
 		t.Fatalf("refresh install failed: %#v", result)
 	}
@@ -942,11 +942,14 @@ func TestCustomAgentErrorsNameFlagsAcceptedByTheCommand(t *testing.T) {
 		}
 	}
 	check(svc.Init(opts), "--instructions-file")
-	check(svc.InstallInstructions(opts), "--file")
+	instructions, _ := svc.Manage(ResourceInstructions, OperationInstall, opts, false)
+	check(instructions, "--file")
 	opts.InstructionsFile = "CLAUDE.md"
 	check(svc.Init(opts), "--skills-dir")
-	check(svc.InstallInstructions(opts), "--dir")
-	check(svc.InstallSkills(opts), "--dir")
+	instructions, _ = svc.Manage(ResourceInstructions, OperationInstall, opts, false)
+	check(instructions, "--dir")
+	skills, _ := svc.Manage(ResourceSkills, OperationInstall, opts, false)
+	check(skills, "--dir")
 }
 
 func TestInitSupportsExplicitOverrideTargetsForUnknownAgents(t *testing.T) {
@@ -1082,5 +1085,19 @@ func TestInitUsesStableDevVersionMarkerWhenDevBuildHasVersion(t *testing.T) {
 	}
 	if !strings.Contains(string(skillData), "easyharness-version: dev") {
 		t.Fatalf("expected dev skill marker, got:\n%s", skillData)
+	}
+}
+
+func TestDiffRejectsDanglingParent(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Symlink("absent", filepath.Join(root, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{InstructionsFile: "linked/sub/AGENTS.md", SkillsDir: "linked/sub/skills"}
+	for _, resource := range []string{ResourceInstructions, ResourceSkills} {
+		result, diff := testService(root).Manage(resource, OperationInstall, opts, true)
+		if result.OK || diff != "" || result.Mode != "dry_run" {
+			t.Fatalf("expected failed preview under a dangling link, got %#v and %q", result, diff)
+		}
 	}
 }

@@ -748,7 +748,7 @@ version: 1
 		"-# local note",
 		"+    active: workflow/plans/open",
 		"+    archived: workflow/plans/done",
-		"+  local_runtime: tmp/harness-runtime",
+		"\n   local_runtime: tmp/harness-runtime\n",
 	} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("expected diff to contain %q, got:\n%s", want, stdout.String())

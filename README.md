@@ -55,7 +55,18 @@ to `.agents/skills`, run only the default command.
 
 Upgrading the CLI leaves installed instructions and skills in place. Rerun
 the original command for each distinct layout, then restart the agent.
-Add `--dry-run` to preview changes.
+Add `--dry-run` to see a list of planned actions. To read the actual text
+changes first, preview each resource separately. For custom targets, use
+`--file` for instructions and `--dir` for the skills directory. Both
+previews leave files untouched.
+
+```bash
+harness repo instructions install --diff
+harness repo skills install --diff
+```
+
+Replace `install` with `uninstall` to preview removal. Empty output on
+success means the text already matches the requested state.
 
 When you or the agent need the current workflow position, use:
 

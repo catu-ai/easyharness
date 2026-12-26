@@ -87,7 +87,7 @@ Contract:
 - support `--scope <repo|user>`, defaulting to `repo`
 - support `--agent <name>`
 - support `--dir <path>` as an explicit target override
-- support `--dry-run`
+- support `--dry-run` or `--diff`
 - install only valid skill packages
 - uninstall only easyharness-managed skill packages
 - never silently overwrite unrelated user-owned skills
@@ -105,10 +105,27 @@ Contract:
 - support `--file <path>` as an explicit target override
 - support `--dir <path>` when rendering a managed block that needs to mention
   the paired skills directory
-- support `--dry-run`
+- support `--dry-run` or `--diff`
 - update or remove only the easyharness-managed block unless the whole target
   file is bootstrap-owned
 - never silently overwrite unrelated user-owned instruction content
+
+### Previewing instructions and skills
+
+For both install and uninstall, use the same scope, agent and target
+overrides as the intended operation. Select one read-only preview.
+
+- `--dry-run` returns the structured JSON action list without diff text.
+- `--diff` prints a unified diff with up to three context lines around
+  each edit. File additions and removals use `/dev/null` on the absent
+  side. An empty file has no lines to remove, so its deletion uses Git's
+  `deleted file mode` header. Unchanged files produce no output. A complete
+  no-op exits successfully with empty stdout.
+
+Plan the whole operation before printing a diff. Invalid or obstructed
+targets fail without writes or a partial diff. Planning errors use the
+existing JSON error result. Remove the preview flag to apply. The combined
+`repo init` command supports only `--dry-run`.
 
 ### `harness repo config init`
 
@@ -194,6 +211,8 @@ easyharness owns one stable managed block delimited by explicit markers:
 
 Contract:
 
+- require an existing target to be a regular file so preview and apply
+  never follow an instruction file link to a different target
 - insert the managed block when the target file exists without it
 - replace exactly one valid managed block on rerun
 - fail when the marker layout is duplicated or otherwise ambiguous
@@ -219,7 +238,10 @@ Contract:
   ownership marker is present
 - remove stale easyharness-managed skill packages that are no longer in the
   packaged bootstrap set
-- leave unrelated user-owned skills untouched
+- leave unrelated user-owned skills untouched. A linked `SKILL.md` does
+  not establish ownership of its directory.
+- allow a linked skills root. Reject links and special files within a
+  managed package before previewing or changing its contents.
 - fail on same-path collisions when the existing skill is not recognized as
   easyharness-managed
 

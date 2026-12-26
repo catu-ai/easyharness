@@ -413,10 +413,8 @@ func (a *App) runRepoSkills(args []string) int {
 		return 2
 	}
 	switch args[0] {
-	case "install":
-		return a.runRepoSkillsInstall(args[1:])
-	case "uninstall":
-		return a.runRepoSkillsUninstall(args[1:])
+	case "install", "uninstall":
+		return a.runManagedResource(install.ResourceSkills, args[0], args[1:])
 	case "-h", "--help", "help":
 		a.printRepoSkillsUsage()
 		return 0
@@ -433,10 +431,8 @@ func (a *App) runRepoInstructions(args []string) int {
 		return 2
 	}
 	switch args[0] {
-	case "install":
-		return a.runRepoInstructionsInstall(args[1:])
-	case "uninstall":
-		return a.runRepoInstructionsUninstall(args[1:])
+	case "install", "uninstall":
+		return a.runManagedResource(install.ResourceInstructions, args[0], args[1:])
 	case "-h", "--help", "help":
 		a.printRepoInstructionsUsage()
 		return 0
@@ -471,29 +467,37 @@ func (a *App) runRepoConfig(args []string) int {
 	}
 }
 
-func (a *App) runRepoSkillsInstall(args []string) int {
-	return a.runSkillsCommand("harness repo skills install", args, true)
-}
-
-func (a *App) runRepoSkillsUninstall(args []string) int {
-	return a.runSkillsCommand("harness repo skills uninstall", args, false)
-}
-
-func (a *App) runSkillsCommand(name string, args []string, installOp bool) int {
+func (a *App) runManagedResource(resource, operation string, args []string) int {
+	name := "harness repo " + resource + " " + operation
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
-	scope := fs.String("scope", install.ScopeRepo, "Skills scope: repo or user.")
-	agent := fs.String("agent", "", "Agent profile name used for default targets. Defaults to codex.")
-	dir := fs.String("dir", "", "Override the skills target directory.")
-	dryRun := fs.Bool("dry-run", false, "Show the planned changes without writing files.")
+	var opts install.Options
+	fs.StringVar(&opts.Scope, "scope", install.ScopeRepo, "Resource scope: repo or user.")
+	fs.StringVar(&opts.Agent, "agent", "", "Agent profile name used for default targets. Defaults to codex.")
+	targetFlags := ""
+	if resource == install.ResourceInstructions {
+		targetFlags += " [--file <path>]"
+		fs.StringVar(&opts.InstructionsFile, "file", "", "Override the instructions target file.")
+	}
+	if resource == install.ResourceSkills || operation == install.OperationInstall {
+		targetFlags += " [--dir <path>]"
+		fs.StringVar(&opts.SkillsDir, "dir", "", "Override the skills directory used for files or instruction references.")
+	}
+	fs.BoolVar(&opts.DryRun, "dry-run", false, "Show planned actions as JSON without writing files.")
+	diff := fs.Bool("diff", false, "Print the unified diff without writing files.")
 	fs.Usage = func() {
-		fmt.Fprintf(a.Stderr, "Usage: %s [--scope <repo|user>] [--agent <name>] [--dir <path>] [--dry-run]\n", name)
+		fmt.Fprintf(a.Stderr, "Usage: %s [--scope <repo|user>] [--agent <name>]%s [--dry-run | --diff]\n", name, targetFlags)
 		fmt.Fprintln(a.Stderr)
-		if installOp {
-			fmt.Fprintln(a.Stderr, "Install or refresh the managed bootstrap skill pack.")
-		} else {
-			fmt.Fprintln(a.Stderr, "Remove easyharness-managed skill packages from the resolved target directory.")
+		target := "managed skill packages"
+		if resource == install.ResourceInstructions {
+			target = "the managed block in the instructions file"
 		}
+		if operation == install.OperationInstall {
+			fmt.Fprintf(a.Stderr, "Install or refresh %s.\n", target)
+		} else {
+			fmt.Fprintf(a.Stderr, "Remove %s.\n", target)
+		}
+		fmt.Fprintln(a.Stderr, "Omit both preview flags to apply the changes.")
 		fmt.Fprintln(a.Stderr)
 		fs.PrintDefaults()
 	}
@@ -501,6 +505,10 @@ func (a *App) runSkillsCommand(name string, args []string, installOp bool) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		return 2
+	}
+	if opts.DryRun && *diff {
+		fmt.Fprintln(a.Stderr, "--dry-run and --diff are mutually exclusive")
 		return 2
 	}
 	if fs.NArg() != 0 {
@@ -513,68 +521,15 @@ func (a *App) runSkillsCommand(name string, args []string, installOp bool) int {
 		return 1
 	}
 	service := install.Service{Workdir: workdir}
-	opts := install.Options{Scope: *scope, Agent: *agent, SkillsDir: *dir, DryRun: *dryRun}
-	if installOp {
-		return a.writeJSONResult(service.InstallSkills(opts))
-	}
-	return a.writeJSONResult(service.UninstallSkills(opts))
-}
-
-func (a *App) runRepoInstructionsInstall(args []string) int {
-	return a.runInstructionsCommand("harness repo instructions install", args, true)
-}
-
-func (a *App) runRepoInstructionsUninstall(args []string) int {
-	return a.runInstructionsCommand("harness repo instructions uninstall", args, false)
-}
-
-func (a *App) runInstructionsCommand(name string, args []string, installOp bool) int {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
-	scope := fs.String("scope", install.ScopeRepo, "Instructions scope: repo or user.")
-	agent := fs.String("agent", "", "Agent profile name used for default targets. Defaults to codex.")
-	file := fs.String("file", "", "Override the instructions target file.")
-	var skillsDir string
-	if installOp {
-		fs.StringVar(&skillsDir, "dir", "", "Override the paired skills directory used when rendering the managed block.")
-	}
-	dryRun := fs.Bool("dry-run", false, "Show the planned changes without writing files.")
-	fs.Usage = func() {
-		if installOp {
-			fmt.Fprintf(a.Stderr, "Usage: %s [--scope <repo|user>] [--agent <name>] [--file <path>] [--dir <path>] [--dry-run]\n", name)
-		} else {
-			fmt.Fprintf(a.Stderr, "Usage: %s [--scope <repo|user>] [--agent <name>] [--file <path>] [--dry-run]\n", name)
+	result, text := service.Manage(resource, operation, opts, *diff)
+	if *diff && result.OK {
+		if _, err := io.WriteString(a.Stdout, text); err != nil {
+			fmt.Fprintf(a.Stderr, "write preview: %v\n", err)
+			return 1
 		}
-		fmt.Fprintln(a.Stderr)
-		if installOp {
-			fmt.Fprintln(a.Stderr, "Install or refresh the easyharness-managed bootstrap block in the target instructions file.")
-		} else {
-			fmt.Fprintln(a.Stderr, "Remove the easyharness-managed bootstrap block from the target instructions file.")
-		}
-		fmt.Fprintln(a.Stderr)
-		fs.PrintDefaults()
+		return 0
 	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
-	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
-	}
-	service := install.Service{Workdir: workdir}
-	opts := install.Options{Scope: *scope, Agent: *agent, SkillsDir: skillsDir, InstructionsFile: *file, DryRun: *dryRun}
-	if installOp {
-		return a.writeJSONResult(service.InstallInstructions(opts))
-	}
-	return a.writeJSONResult(service.UninstallInstructions(opts))
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runRepoConfigInit(args []string) int {

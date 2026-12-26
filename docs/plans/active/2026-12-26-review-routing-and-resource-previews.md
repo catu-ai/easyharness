@@ -45,14 +45,14 @@ an installation or removal would change before making that change.
 
 ## Acceptance Criteria
 
-- [ ] Two worktrees sharing a commit and round ID reject each other's
+- [x] Two worktrees sharing a commit and round ID reject each other's
       handoff without completing or damaging either review. The original
       input still succeeds from its assigned root. Status and guidance
       show how to submit and verify the result.
-- [ ] Lifecycle results omit pointer and local state paths. Review abort
+- [x] Lifecycle results omit pointer and local state paths. Review abort
       omits the ledger path. Plan moves, troubleshooting information and
       reviewer handles remain usable and command schemas match.
-- [ ] Each granular install and uninstall supports a read-only unified
+- [x] Each granular install and uninstall supports a read-only unified
       text diff matching the planned edits. No change gives empty success.
       Obstructions fail without partial edits or misleading previews.
       Structured dry runs and ordinary operations retain their roles.
