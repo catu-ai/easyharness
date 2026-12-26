@@ -80,8 +80,19 @@ with an empty action list.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:41:21+08:00
+- Revision: 1
+- Validation: Repository tests, Go vet, focused race tests, bootstrap and
+  contract checks passed. CLI runs confirmed zero writes for broken links
+  and successful reruns through a valid shared link. A read-only final
+  config directory produced eight completed changes, then zero on retry.
+- Review: Independent full review at af3ec82 found linked path collisions
+  and instructions inside a managed package. Linked review at e385358
+  confirmed both fixes, including a valid sibling directory.
+- Delivered: Init and standalone installs check destinations before writing.
+  Init resolves existing links and checks managed package boundaries.
+  Failed writes report the failing path and completed file changes.
+- Not Delivered: No rollback or permission probe. Path checks leave existing
+  hard-link and case-insensitive filesystem alias risks unchanged. No release
+  or downstream installation.
 - Follow-Up Issues: NONE
