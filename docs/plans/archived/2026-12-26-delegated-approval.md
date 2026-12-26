@@ -120,8 +120,14 @@ It cannot establish an improvement in reliability.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:39:43+08:00
+- Revision: 1
+- Validation: Plan lint, bootstrap sync, scripts/validate and diff checks
+  passed. Fresh default and custom installs included both rules and had
+  no pending changes on a second preview. See the 19 decisions above.
+- Review: Independent full review passed on 0518967 with no findings.
+- Delivered: Managed approval guidance, synced project copies and
+  repeatable cases for delegated and direct work.
+- Not Delivered: No CLI or downstream changes. The trials measured
+  proposed actions only and did not reproduce the reported stall.
 - Follow-Up Issues: NONE
