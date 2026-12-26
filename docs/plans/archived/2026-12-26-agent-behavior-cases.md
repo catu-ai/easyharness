@@ -96,8 +96,10 @@ not executed in the examples.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:06:45+08:00
+- Revision: 1
+- Validation: Ran fresh agent trials, checked the guide link and examples, and passed scripts/validate and git diff --check.
+- Review: Independent full review passed with no findings.
+- Delivered: Four optional cases linked from development docs with separate observer notes and trial observations.
+- Not Delivered: No changes to installed instructions, tooling or CI. Delivery examples were decision-only trials.
 - Follow-Up Issues: NONE
