@@ -22,11 +22,9 @@ or teach to the next run.
 - repo-local instructions and skills that tell the agent how to work here
 - git-tracked plans and durable summaries that survive context loss
 - command-owned workflow state, review artifacts, and evidence under `.local/`
-- a steering surface built around plans, status, and execution summaries
 
-The goal is not to make humans read every diff by default. The goal is to make
-it easy for humans to set direction, approve intent, inspect high-signal
-artifacts, and intervene when judgment is needed.
+You can steer the work in [conversation](#how-humans-steer). The tracked plan
+lets another agent pick it up without the chat history.
 
 ## Quickstart
 
@@ -113,28 +111,33 @@ creating a real trust surface.
 
 ## How Humans Steer
 
-In an `easyharness` repository, the human role is to steer the work, not to
-micromanage every implementation step.
+Start with the problem, even if you only have a guess at a solution.
 
-In practice that means:
+> Our export times out. Can we double the timeout?
 
-- define intent, scope, constraints, and non-goals
-- approve or adjust plans before execution starts
-- review execution summaries, outcomes, and high-signal artifacts
-- step in when product, risk, or judgment calls matter
-- avoid treating success as manually reviewing every changed line by default
+During discovery the agent checks where the time goes. If the export reads
+every row to return just ten, it can recommend a narrower query and show
+which results must stay the same. If an external service requires a longer
+timeout, the agent keeps that requirement.
 
-The repository workflow is built around that posture:
+Before you approve the tracked plan, the agent explains the expected outcome
+and tradeoffs in chat. It can handle a small task directly or act as the
+controller, delegating independent work and integrating the results. Within
+the approved scope, it can keep working while you are away.
 
-1. Discovery
-2. Plan
-3. Execute
-4. Archive / publish / await merge approval
-5. Land
+After independent review, archive and publication, the agent explains what
+changed, any surprises and what still needs your decision. The PR gives a
+short account of the result and its limits. The archived plan summarizes
+validation, with detailed evidence stored locally. Merging requires separate
+approval.
+
+At any point you can ask for a visual comparison, such as “Show me how the
+export would change.” The agent can also use `harness-explain` proactively
+when a diagram or standalone HTML page makes the choice easier to see.
 
 ## Workflow Surface
 
-The current v0.2 harness surface centers on a few core ideas:
+The workflow centers on a few core ideas:
 
 - tracked plans live under active and archived plan roots resolved with
   `harness repo config get paths.plans.active` and
