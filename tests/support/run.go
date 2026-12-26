@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func RunWithOptions(t *testing.T, opts RunOptions) Result {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, BuildBinary(t), opts.Args...)
 	cmd.Dir = opts.Workdir
-	cmd.Env = append(os.Environ(), opts.Env...)
+	cmd.Env = fixtureEnv(t, opts.Env)
 	cmd.Stdin = strings.NewReader(opts.Stdin)
 
 	var stdout bytes.Buffer
@@ -78,4 +79,14 @@ func RunWithOptions(t *testing.T, opts RunOptions) Result {
 	}
 	result.ExitCode = exitErr.ExitCode()
 	return result
+}
+
+func fixtureEnv(t *testing.T, overrides []string) []string {
+	t.Helper()
+	// Fixture PR URLs can point at real repositories. Keep the developer's
+	// gh out of these observations while allowing an explicit PATH for fakes.
+	bin := t.TempDir()
+	WriteFixtureFile(t, filepath.Join(bin, "gh"), "#!/bin/sh\nexit 1\n", 0o755)
+	env := append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return append(env, overrides...)
 }

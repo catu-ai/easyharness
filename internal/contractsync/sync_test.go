@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -79,8 +80,7 @@ func TestReviewSubmissionSchemaMatchesValidatorBoundaries(t *testing.T) {
 	}
 	submissionDefs := submission["$defs"].(map[string]any)
 	submissionRoot := submissionDefs["ReviewSubmissionInput"].(map[string]any)
-	required := stringSet(submissionRoot["required"])
-	if required["findings"] {
+	if slices.Contains(submissionRoot["required"].([]any), "findings") {
 		t.Fatalf("expected review submission findings to be optional, got %#v", submissionRoot["required"])
 	}
 	findingsSchema := submissionRoot["properties"].(map[string]any)["findings"].(map[string]any)
