@@ -93,8 +93,8 @@ type lintContext struct {
 }
 
 type section struct {
-	name  string
-	lines []string
+	lines      []string
+	start, end int // Byte range of the section body in the original Markdown.
 }
 
 type step struct {
@@ -214,6 +214,7 @@ func parseTopSections(body string) (string, map[string]*section, []string) {
 	order := make([]string, 0)
 	var current *section
 
+	offset := 0
 	for _, rawLine := range lines {
 		line := strings.TrimRight(rawLine, "\r")
 		switch {
@@ -224,8 +225,11 @@ func parseTopSections(body string) (string, map[string]*section, []string) {
 				current.lines = append(current.lines, line)
 			}
 		case strings.HasPrefix(line, "## "):
+			if current != nil {
+				current.end = offset
+			}
 			name := strings.TrimSpace(strings.TrimPrefix(line, "## "))
-			current = &section{name: name}
+			current = &section{start: min(offset+len(rawLine)+1, len(body)), end: len(body)}
 			sections[name] = current
 			order = append(order, name)
 		default:
@@ -233,6 +237,7 @@ func parseTopSections(body string) (string, map[string]*section, []string) {
 				current.lines = append(current.lines, line)
 			}
 		}
+		offset += len(rawLine) + 1
 	}
 
 	return title, sections, order
