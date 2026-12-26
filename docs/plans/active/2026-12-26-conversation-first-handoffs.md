@@ -11,8 +11,8 @@ size: S
 
 ## Goal
 
-The agent talking to the user helps the user work out what will solve their problem, catches
-misunderstandings even when the user is away and explains the result in chat.
+The agent helps the user work out what will solve their problem, catches
+misunderstandings while the user is away and explains the result in chat.
 The user can steer the work without reading a plan, diff or PR.
 
 ### Decisions and Constraints
@@ -48,17 +48,17 @@ The user can steer the work without reading a plan, diff or PR.
 
 ## Acceptance Criteria
 
-- [ ] Before approval the controller shows the expected result in chat. If
+- [x] Before approval the controller shows the expected result in chat. If
       the proposal misses the goal, explain why and recommend a better path.
       Respect firm constraints and invent no objection or question for a
       simple edit.
-- [ ] Workers and reviewers check actual behavior against the original intent.
+- [x] Workers and reviewers check actual behavior against the original intent.
       The controller handles routine decisions without waiting, preserves the
       agreed result and pauses only actions that really need new input.
-- [ ] Delivery shows the change, relevant deviations, judgment, uncertainty
+- [x] Delivery shows the change, relevant deviations, judgment, uncertainty
       and the decision still needed. PRs lead with the result and can be read
       in a minute. Show evidence that matters. Omit routine checklists.
-- [ ] The installed Explain skill works across phases without a new gate.
+- [x] The installed Explain skill works across phases without a new gate.
       It supports a self-contained visual with grounded examples and keeps
       simple explanations in chat.
 
@@ -76,7 +76,7 @@ The user can steer the work without reading a plan, diff or PR.
 
 ### Step 1: Make intent and results visible in the conversation
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The installed guidance and handoffs meet the acceptance criteria.
 - Covers: All four criteria.
 
