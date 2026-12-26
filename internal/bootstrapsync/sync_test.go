@@ -16,7 +16,7 @@ func TestSyncRefreshesManagedOutputsFromBootstrapAssets(t *testing.T) {
 	if _, err := Sync(root); err != nil {
 		t.Fatalf("initial sync: %v", err)
 	}
-	rewriteLegacyManagedOutputs(t, root, "harness-discovery")
+	rewriteLegacyManagedOutputs(t, root, "harness-plan")
 
 	if _, err := Sync(root); err != nil {
 		t.Fatalf("sync: %v", err)
@@ -37,7 +37,7 @@ func TestSyncRefreshesManagedOutputsFromBootstrapAssets(t *testing.T) {
 		t.Fatalf("expected versioned managed block marker, got:\n%s", rendered)
 	}
 
-	skillPath := filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md")
+	skillPath := filepath.Join(root, ".agents/skills/harness-plan/SKILL.md")
 	skillData, err := os.ReadFile(skillPath)
 	if err != nil {
 		t.Fatalf("read skill: %v", err)

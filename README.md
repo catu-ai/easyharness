@@ -55,10 +55,12 @@ to `.agents/skills`, run only the default command.
 
 Upgrading the CLI leaves installed instructions and skills in place. Rerun
 the original command for each distinct layout, then restart the agent.
-Add `--dry-run` to see a list of planned actions. To read the actual text
-changes first, preview each resource separately. For custom targets, use
-`--file` for instructions and `--dir` for the skills directory. Both
-previews leave files untouched.
+Refresh manages each skill package as a whole. **Move personal files out
+of managed skill directories before refreshing** or they may be deleted.
+
+Use `--dry-run` to list planned actions or preview the text changes with
+`--diff` first. For custom targets, use `--file` for instructions and
+`--dir` for the skills directory. Both previews leave files untouched.
 
 ```bash
 harness repo instructions install --diff
@@ -108,15 +110,22 @@ Start with the problem, even if you only have a guess at a solution.
 
 > Our export times out. Can we double the timeout?
 
-During discovery the agent checks where the time goes. If the export reads
-every row to return just ten, it can recommend a narrower query and show
-which results must stay the same. If an external service requires a longer
-timeout, the agent keeps that requirement.
+With `harness-plan`, the agent checks where the time goes. If the export
+reads every row to return just ten, it can recommend a narrower query and
+show which results must stay the same. If a service requires a longer
+timeout, the agent keeps that requirement. You can stop at the answer
+without creating a plan.
 
-Before you approve the tracked plan, the agent explains the expected outcome
-and tradeoffs in chat. It can handle a small task directly or act as the
-controller. Workers keep routine progress in their records. The controller
-brings you decisions and changes to the expected result, risk or timing.
+The agent handles simple work directly. For tracked changes it explains
+the outcome and tradeoffs before you approve a plan. A controller gives
+each change you can accept and merge separately its own worktree, plan
+and PR. You can ask for visible threads to follow them. For example, an
+export fix and a new search filter can merge separately. If changing a
+file format breaks its only reader, the two agents updating the writer
+and reader can share one coordinated plan and PR.
+
+Workers keep routine progress in their records. The controller brings
+you decisions and changes to the expected result, risk or timing.
 
 Each thread closes with what changed, who benefits and what remains.
 The PR summarizes the result and its limits. The archived plan summarizes

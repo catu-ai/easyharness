@@ -620,7 +620,7 @@ func (s Service) LandComplete() Result {
 		},
 		NextAction: []NextAction{
 			{Command: nil, Description: "Run harness status to confirm the worktree now reports idle-after-land state."},
-			{Command: nil, Description: "Start discovery or create a new plan when the next slice is ready."},
+			{Command: nil, Description: "Use harness-plan to clarify a goal in chat or propose tracked work."},
 		},
 	}
 }
