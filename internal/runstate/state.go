@@ -60,17 +60,6 @@ func SaveLandedPlan(workdir, planPath, landedAt string) (string, error) {
 	})
 }
 
-func WriteCurrentPlan(workdir string, current *CurrentPlan) (string, error) {
-	path := CurrentPlanPath(workdir)
-	if current == nil {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-		return path, nil
-	}
-	return saveCurrentPlan(workdir, *current)
-}
-
 func saveCurrentPlan(workdir string, current CurrentPlan) (string, error) {
 	path := CurrentPlanPath(workdir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -149,11 +138,6 @@ func WaitForStateMutationLockRelease(workdir, planStem string, timeout, pollInte
 		}
 		time.Sleep(sleepFor)
 	}
-}
-
-func AcquireTimelineMutationLock(workdir, planStem string) (func(), error) {
-	return acquirePlanFileLock(workdir, planStem, ".timeline-mutation.lock",
-		fmt.Sprintf("another command is already appending timeline events for plan %q; retry after it finishes", planStem))
 }
 
 func writeJSONAtomic(path string, data []byte, perm os.FileMode) (err error) {
@@ -273,10 +257,6 @@ func ReviewRoundDir(workdir, planStem, roundID string) string {
 
 func EvidenceKindDir(workdir, planStem, kind string) string {
 	return PlanRuntimePath(workdir, planStem, "evidence", kind)
-}
-
-func TimelineEventsPath(workdir, planStem string) string {
-	return PlanRuntimePath(workdir, planStem, "events.jsonl")
 }
 
 func LightweightArchivedPlansDir(workdir string) string {

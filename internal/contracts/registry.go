@@ -20,42 +20,6 @@ type SchemaEntry struct {
 func SchemaRegistry() []SchemaEntry {
 	return []SchemaEntry{
 		{
-			Key:         "ui_resources.dashboard",
-			Group:       "ui_resources",
-			Path:        "schema/ui-resources/dashboard.schema.json",
-			Title:       "Dashboard UI resource",
-			Description: "Read-only JSON resource returned by the dashboard home API.",
-			Shape:       "output",
-			Type:        reflect.TypeFor[DashboardResult](),
-		},
-		{
-			Key:         "ui_resources.plan",
-			Group:       "ui_resources",
-			Path:        "schema/ui-resources/plan.schema.json",
-			Title:       "Plan UI resource",
-			Description: "Read-only JSON resource returned by `/api/plan` for `harness ui`.",
-			Shape:       "output",
-			Type:        reflect.TypeFor[PlanResult](),
-		},
-		{
-			Key:         "ui_resources.review",
-			Group:       "ui_resources",
-			Path:        "schema/ui-resources/review.schema.json",
-			Title:       "Review UI resource",
-			Description: "Read-only JSON resource returned by `/api/review` for `harness ui`.",
-			Shape:       "output",
-			Type:        reflect.TypeFor[ReviewResult](),
-		},
-		{
-			Key:         "ui_resources.timeline",
-			Group:       "ui_resources",
-			Path:        "schema/ui-resources/timeline.schema.json",
-			Title:       "Timeline UI resource",
-			Description: "Read-only JSON resource returned by `/api/timeline` for `harness ui`.",
-			Shape:       "output",
-			Type:        reflect.TypeFor[TimelineResult](),
-		},
-		{
 			Key:         "commands.status.result",
 			Group:       "command_results",
 			Path:        "schema/commands/status.result.schema.json",
@@ -162,15 +126,6 @@ func SchemaRegistry() []SchemaEntry {
 			Description: "JSON input consumed by `harness evidence submit --kind sync`.",
 			Shape:       "input",
 			Type:        reflect.TypeFor[EvidenceSyncInput](),
-		},
-		{
-			Key:         "artifacts.timeline_event",
-			Group:       "artifacts",
-			Path:        "schema/artifacts/timeline-event.schema.json",
-			Title:       "Timeline event artifact line",
-			Description: "One append-only JSONL event line under the configured local runtime root's plan timeline.",
-			Shape:       "artifact",
-			Type:        reflect.TypeFor[TimelineEvent](),
 		},
 		{
 			Key:         "artifacts.current_plan",

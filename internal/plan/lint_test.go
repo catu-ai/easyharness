@@ -355,7 +355,7 @@ func TestLintFileRejectsArchivedDeferredItemsWithoutCloseoutWithoutPanic(t *test
 	root := t.TempDir()
 	path := filepath.Join(root, "docs/plans/archived/2026-03-17-easyharness-cli-and-plan-foundations.md")
 	content := mustRenderTemplate(t, "Archived Missing Closeout")
-	content = strings.Replace(content, "- None.", "- `harness ui` is intentionally deferred.", 1)
+	content = strings.Replace(content, "- None.", "- Bulk import is intentionally deferred.", 1)
 	content = makeArchiveReady(checkAllBoxes(strings.ReplaceAll(content, "- Done: [ ]", "- Done: [x]")))
 	if start := strings.Index(content, "## Closeout\n"); start >= 0 {
 		content = content[:start]
@@ -373,7 +373,7 @@ func TestLintFileRejectsArchivedDeferredItemsWithoutFollowUpIssue(t *testing.T) 
 	root := t.TempDir()
 	path := filepath.Join(root, "docs/plans/archived/2026-03-17-easyharness-cli-and-plan-foundations.md")
 	content := mustRenderTemplate(t, "Archived Deferred Item Plan")
-	content = strings.Replace(content, "- None.", "- `harness ui` is intentionally deferred.", 1)
+	content = strings.Replace(content, "- None.", "- Bulk import is intentionally deferred.", 1)
 	content = makeArchiveReady(checkAllBoxes(strings.ReplaceAll(content, "- Done: [ ]", "- Done: [x]")))
 	writeFile(t, path, content)
 

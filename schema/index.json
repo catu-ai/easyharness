@@ -63,16 +63,6 @@
       "go_type": "github.com/catu-ai/easyharness/internal/contracts.ReviewSubmission"
     },
     {
-      "key": "artifacts.timeline_event",
-      "group": "artifacts",
-      "surface": "cli_owned_runtime",
-      "title": "Timeline event artifact line",
-      "description": "One append-only JSONL event line under the configured local runtime root's plan timeline.",
-      "path": "schema/artifacts/timeline-event.schema.json",
-      "id": "https://github.com/catu-ai/easyharness/tree/main/schema/artifacts/timeline-event.schema.json",
-      "go_type": "github.com/catu-ai/easyharness/internal/contracts.TimelineEvent"
-    },
-    {
       "key": "inputs.evidence.ci",
       "group": "command_inputs",
       "surface": "public",
@@ -211,46 +201,6 @@
       "path": "schema/shared/next-action.schema.json",
       "id": "https://github.com/catu-ai/easyharness/tree/main/schema/shared/next-action.schema.json",
       "go_type": "github.com/catu-ai/easyharness/internal/contracts.NextAction"
-    },
-    {
-      "key": "ui_resources.dashboard",
-      "group": "ui_resources",
-      "surface": "public",
-      "title": "Dashboard UI resource",
-      "description": "Read-only JSON resource returned by the dashboard home API.",
-      "path": "schema/ui-resources/dashboard.schema.json",
-      "id": "https://github.com/catu-ai/easyharness/tree/main/schema/ui-resources/dashboard.schema.json",
-      "go_type": "github.com/catu-ai/easyharness/internal/contracts.DashboardResult"
-    },
-    {
-      "key": "ui_resources.plan",
-      "group": "ui_resources",
-      "surface": "public",
-      "title": "Plan UI resource",
-      "description": "Read-only JSON resource returned by `/api/plan` for `harness ui`.",
-      "path": "schema/ui-resources/plan.schema.json",
-      "id": "https://github.com/catu-ai/easyharness/tree/main/schema/ui-resources/plan.schema.json",
-      "go_type": "github.com/catu-ai/easyharness/internal/contracts.PlanResult"
-    },
-    {
-      "key": "ui_resources.review",
-      "group": "ui_resources",
-      "surface": "public",
-      "title": "Review UI resource",
-      "description": "Read-only JSON resource returned by `/api/review` for `harness ui`.",
-      "path": "schema/ui-resources/review.schema.json",
-      "id": "https://github.com/catu-ai/easyharness/tree/main/schema/ui-resources/review.schema.json",
-      "go_type": "github.com/catu-ai/easyharness/internal/contracts.ReviewResult"
-    },
-    {
-      "key": "ui_resources.timeline",
-      "group": "ui_resources",
-      "surface": "public",
-      "title": "Timeline UI resource",
-      "description": "Read-only JSON resource returned by `/api/timeline` for `harness ui`.",
-      "path": "schema/ui-resources/timeline.schema.json",
-      "id": "https://github.com/catu-ai/easyharness/tree/main/schema/ui-resources/timeline.schema.json",
-      "go_type": "github.com/catu-ai/easyharness/internal/contracts.TimelineResult"
     }
   ]
 }
