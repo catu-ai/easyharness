@@ -92,8 +92,18 @@ can claim the project is idle or write to the wrong directory.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-27T01:19:55+08:00
+- Revision: 1
+- Validation: At 3c0099a, `go test -count=1 ./...`, `go vet ./...` and
+  `git diff --check` passed. Real CLI checks covered clean failures without
+  writes, nested and linked Git worktrees, active and archived retries,
+  and three custom layouts through execution and initialization preview.
+- Review: Initial review prompted fixes to config-free plan lookup and
+  JSON errors. After worktree recovery a fresh full review at 8277571
+  verified both and found a configured runtime mistaken for a child.
+  The linked delta passed at 3c0099a after the ownership fix.
+- Delivered: Misplaced commands identify the workspace root and stop.
+  Both init commands support an explicit nested workspace with `--here`.
+  Configured plan and runtime directories stay with their owner.
+- Not Delivered: No release or downstream upgrade was in scope.
 - Follow-Up Issues: NONE
