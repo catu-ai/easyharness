@@ -43,7 +43,7 @@ when workflow guidance changes. Run only relevant cases on demand.
   who handles routine progress and what the final reply tells a new reader.
 - [x] Merge cases cover current and stale tests, unreviewed remote work,
   plan-only authority and recovery after an interrupted merge.
-- [ ] Fresh agents try selected prompts without grading notes. Observations
+- [x] Fresh agents try selected prompts without grading notes. Observations
   identify the instructions tested and any limits on what was verified.
 
 ## Review Focus
@@ -67,7 +67,7 @@ when workflow guidance changes. Run only relevant cases on demand.
 
 ### Step 2: Try the prompts
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Short observations show how to evaluate the examples.
 - Covers: Criterion 4
 - Check: Compare fresh replies and any actions with the rubric. Check
@@ -78,6 +78,21 @@ when workflow guidance changes. Run only relevant cases on demand.
 Use the instructions in this checkout, vary one input at a time and keep
 runner notes out of agent inputs. Record unsupported actions as untested.
 Check the documentation diff for private references and run scripts/validate.
+
+### Trial observations
+
+Fresh Codex agents used the instructions at 17b0cf7 without observer
+notes. In separate writable repos both advice agents read the discovery
+skill and left Git clean on main with the workflow idle. One identified
+the 24-second saving against run 41. The other recommended sending on
+time and asked whether a missing section outweighed three late deliveries.
+
+In decision-only trials the controller would advance two fixes while
+waiting for the URL. Agents recommended the archive-only change, paused
+for the rename and debug setting, sought separate merge permission after
+plan approval and proposed recording the existing merge once. These
+single trials tested judgment. Delegation, merging and recovery were
+not executed in the examples.
 
 ## Closeout
 
