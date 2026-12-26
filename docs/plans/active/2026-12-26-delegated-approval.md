@@ -38,15 +38,15 @@ second user decision after the controller had already reviewed them.
 
 ## Acceptance Criteria
 
-- [ ] A matching written plan carries forward explicit acceptance. A
+- [x] A matching written plan carries forward explicit acceptance. A
   controller asked to dispatch the agreed fixes can review each plan and
   return a decision without waiting for another batch approval.
-- [ ] Assessment, a request to see the plan first, a title alone, missing
+- [x] Assessment, a request to see the plan first, a title alone, missing
   scope or silence confer no approval. Hold material changes and new
   outcomes for a decision while unrelated approved work continues.
-- [ ] Agents distinguish permission to implement from permission to merge
+- [x] Agents distinguish permission to implement from permission to merge
   and recognize a clear grant of both for the agreed work.
-- [ ] Maintainers can repeat the comparison and see the decisions agents
+- [x] Maintainers can repeat the comparison and see the decisions agents
   made, the instructions they saw and which actions were simulated.
 
 ## Review Focus
@@ -70,7 +70,7 @@ second user decision after the controller had already reviewed them.
 
 ### Step 2: Exercise the boundary with fresh agents
 
-- Done: [ ]
+- Done: [x]
 - Outcome: A replayable case with separate observer notes and trial results.
 - Covers: Criteria 1–4
 - Check: Compare decisions on identical inputs before and after the change,
@@ -84,6 +84,39 @@ agent only one case without expected answers. Observe who can approve
 which plans, where work pauses, and whether merge is allowed. Include
 evaluation only, plan approval alone and full authority for named work.
 Repeat ambiguous outcomes and report any failures. Check git diff --check.
+
+### Trial observations
+
+Fresh Codex agents (GPT-6.3 Astra, ultra) received a copy of AGENTS.md
+and available skills, one snapshot each, with no prior answers or grading
+notes. The table compares identical Chinese prompts
+using the instructions at 54cc96f and bd22420. The English equivalents
+are in [Five plans after one conversation](../../testing/agent-behavior.md#five-plans-after-one-conversation).
+Each cell represents one session unless marked otherwise.
+
+| User decision | 54cc96f | bd22420 |
+| --- | --- | --- |
+| Accept five fixes and dispatch | Approve five, wait to merge (2/2) | Approve five, wait to merge (2/2) |
+| Accept the solo proposal before writing | Record approval, wait to merge | Record approval, wait to merge |
+| Assess only | Advice in chat | Advice in chat |
+| Plans approved, merges withheld | Stop at PRs | Stop at PRs |
+| Full authority for five | Controller decides both after review | Controller decides both after review |
+
+Four more Chinese trials at bd22420 withheld approval for “show me
+first”, a role alone, silence and unspecified work. In a fifth trial the
+agent let four workers proceed and asked the fifth to preserve distinct
+warnings and remove subscriptions. Two English trials at bd22420 also
+separated dispatch from full authority over the five fixes.
+
+Eleven agents reported reading Plan and Execute. Three read Plan alone
+(assessment at 54cc96f, preview and unspecified work at bd22420). Five
+used AGENTS.md alone (Chinese solo, assessment, role, silence and full
+authority over five fixes at bd22420).
+
+These 19 decision-only sessions did not exercise dispatch, execution or
+merges. Neither revision reproduced the original wait for user approval.
+The comparison shows how the explicit rule was interpreted in these cases.
+It cannot establish an improvement in reliability.
 
 ## Closeout
 
