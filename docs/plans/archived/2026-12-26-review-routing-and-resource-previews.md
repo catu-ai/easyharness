@@ -79,8 +79,20 @@ an installation or removal would change before making that change.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T21:58:03+08:00
+- Revision: 1
+- Validation: Repository tests, Go vet, race tests for the changed services
+  and CLI, generated schemas and bootstrap checks passed. Two linked
+  worktrees reproduced the old misroute and verified recovery. All four
+  previews worked with filesystem writes denied and matched ordinary
+  operations on writable copies. A one-line edit in 486 lines produced
+  an 11-line preview.
+- Review: Independent full review passed at 6d8aedb. Checks included a
+  project-owned relative skill link, empty stale files, obstructions and
+  a repeated round ID at the same commit.
+- Delivered: Reviewers get a command bound to their assigned file.
+  Lifecycle and abort results omit internal paths. Managed install and
+  uninstall commands can preview the text changes with --diff.
+- Not Delivered: Preview does not guarantee write permission or make
+  later multi-file writes atomic. No release or downstream installation.
 - Follow-Up Issues: NONE
