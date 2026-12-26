@@ -83,8 +83,16 @@ change. Green checks alone cannot establish that the change was reviewed.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:44:27+08:00
+- Revision: 1
+- Validation: Six built CLI scenarios used real Git commits and simulated
+  GitHub responses. The integrated candidate passed `go test -count=1 ./...`,
+  `go vet ./...` and `git diff --check`. Focused race tests passed on the
+  original candidate.
+- Review: Independent full review passed at `b0468fb`. A linked delta review
+  passed at `c01659f` after integrating main through `1415998`. No findings.
+- Delivered: Status checks the same recorded PR as land, distinguishes
+  stale evidence and missing commits from changes requiring review, and
+  preserves manual checks, local edit safeguards and merged PR recovery.
+- Not Delivered: None.
 - Follow-Up Issues: NONE
