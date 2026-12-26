@@ -103,8 +103,22 @@ and releasing the CLI should require no frontend tooling.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T17:41:59+08:00
+- Revision: 1
+- Validation: A clean macOS arm64 checkout at `abe9e5f` passed build,
+  isolated install, contract and bootstrap checks, and `scripts/validate-release`
+  with cached Go modules, downloads disabled and no frontend tools. Checksums
+  passed for four macOS and Linux archives. The macOS arm64 binary reported
+  the expected version and commit. Exported sources under an ignored parent
+  directory passed `scripts/validate`.
+- Review: `review-001-full` found a partial state write on directory access
+  failure and missing ignore rules for nested caches. `review-002-delta`
+  verified both repairs. `review-003-delta` passed at `abe9e5f` after
+  isolating the ignore test and syncing main. No findings remain open.
+- Delivered: Removed both browser commands, HTTP service, frontend build
+  and display history. A malformed event file no longer blocks execution.
+  The CLI preserves existing display files and rolls back a failed start
+  when it cannot save the current plan pointer.
+- Not Delivered: No replacement UI, data migration, release or tap update.
+  Only the macOS arm64 archive was run locally.
 - Follow-Up Issues: NONE
