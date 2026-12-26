@@ -5,7 +5,7 @@ description: Independently review a captured finalize candidate and submit its i
 
 # Harness Reviewer
 
-Use the `harness review start` handoff. Flag missing or conflicting inputs.
+Review and submit in the handed-off `project_root`. Flag gaps or conflicts.
 Do not edit tracked files or start rounds. Check the original request and
 corrections against both the plan and actual behavior. Could a plausible
 substitute satisfy the plan but fail the user? Show a concrete case. Separate

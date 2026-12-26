@@ -104,12 +104,11 @@ timeout, the agent keeps that requirement.
 
 Before you approve the tracked plan, the agent explains the expected outcome
 and tradeoffs in chat. It can handle a small task directly or act as the
-controller, delegating independent work and integrating the results. Within
-the approved scope, it can keep working while you are away.
+controller. Workers keep routine progress in their records. The controller
+brings you decisions and changes to the expected result, risk or timing.
 
-After independent review, archive and publication, the agent explains what
-changed, any surprises and what still needs your decision. The PR gives a
-short account of the result and its limits. The archived plan summarizes
+Each thread closes with what changed, who benefits and what remains.
+The PR summarizes the result and its limits. The archived plan summarizes
 validation, with detailed evidence stored locally. Merging requires separate
 approval. You can explicitly delegate the plan decision, the merge decision
 or both for a particular task. The controller reviews each delegated step

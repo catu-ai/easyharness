@@ -5,19 +5,19 @@ description: Merge with explicit authorization or resume bookkeeping after a con
 
 # Harness Land
 
-At `execution/finalize/await_merge`, verify the separate human merge
-authorization. If the user delegated the decision, review the PR and state
-your judgment. Check PR identity, current CI, sync and mergeability.
-Resolve drift before merging. Return to `harness-execute` if the candidate needs repair.
+At `execution/finalize/await_merge`, verify separate merge authorization.
+For a delegated decision review the PR and state your judgment. Verify PR
+identity, CI, sync and mergeability. Resolve drift. Return to
+`harness-execute` for repairs.
 
-Merge using the agreed repository strategy. Immediately record the actual
-merge with `harness land --pr <url> [--commit <sha>]` before cleanup or
-checkout changes. On resume after a merge, verify the forge record and
-continue outstanding bookkeeping without merging twice.
+Merge using the agreed strategy. Immediately record the actual merge with
+`harness land --pr <url> [--commit <sha>]` before cleanup or checkout changes.
+On resume verify the forge record and finish bookkeeping without merging twice.
 
-Leave a durable update only where material context or unfinished work needs
-it. Close only fully resolved issues. Finish authorized cleanup and sync,
-then run `harness land complete`. Confirm idle status and landed context.
-Check whether users benefit immediately or still need a release, upgrade
-or deployment. Carry out authorized next steps. Report what is live, what
-remains and any impact on existing users.
+Post only material follow-up. Close only resolved issues. Finish authorized
+cleanup and sync. Run `harness land complete` and confirm idle status with
+landed context. Complete any authorized rollout.
+
+Even in a one-line worker reply, describe what users can do and how,
+in words they understand without the feature name. Distinguish merged,
+released and deployed. State any remaining action.
