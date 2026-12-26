@@ -529,6 +529,11 @@ Contract:
 - never advance `state.current_node` based on live remote observation alone;
   publish and await-merge progression remains driven by durable local publish,
   CI, and sync evidence
+- check the recorded PR against the same review coverage as `land`. If the
+  open PR's head or base has moved, withhold merge advice and request current
+  evidence even when checks are still green. If recorded commits are missing
+  locally, suggest fetching them without fetching during status. A confirmed
+  change to reviewed content requires review again
 - never append evidence from `harness status`; automatic remote-to-evidence
   updates belong to the explicit `harness evidence refresh` command
 - when recorded publish evidence has a PR URL and remote observation says the

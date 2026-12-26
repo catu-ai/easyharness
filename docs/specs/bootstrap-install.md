@@ -74,6 +74,12 @@ Contract:
 - be safe to rerun idempotently
 - refresh managed bootstrap assets after an easyharness version upgrade
 - use the same underlying install logic as the resource commands
+- check all targets before writing or reporting a successful dry run.
+  A missing directory can be created. A dangling link, a non-directory
+  ancestor or a broken config file link blocks installation. Reject
+  overlapping destinations even through a linked root. Instructions and
+  config must occupy distinct files outside managed skill packages.
+  A file cannot also serve as another target's directory.
 - never overwrite an existing `.harness/config.yaml`
 - warn and continue with built-in defaults when an existing repo config is
   invalid
@@ -291,6 +297,14 @@ The shared bootstrap result should report:
 - `agent`
 - `actions`
 - `next_actions`
+
+Planning failures leave the targets untouched and return an empty
+`actions` list. A preview cannot guarantee write permission or prevent
+concurrent filesystem changes. If an operation fails during apply,
+`errors` identifies the failing path and `actions` lists only the file
+changes completed before the failure. The command stops without rolling
+back earlier changes. Inspect the failing path before retrying because
+a failed write can leave a partially written file.
 
 ## Non-Goals
 
