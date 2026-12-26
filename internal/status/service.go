@@ -217,14 +217,11 @@ func (s Service) Snapshot() Result {
 		applyRemoteHandoffFacts(s, facts, evidenceCtx)
 		result.State.CurrentNode = "execution/finalize/publish"
 		if archivedCandidateReadyForMerge(evidenceCtx) {
-			coverageIssues := lifecycle.EvaluateArchivedReviewCoverage(s.Workdir, planStem, doc, state)
-			if mergedRemotePR(remoteEvidenceFacts(facts)) {
-				coverageIssues = lifecycle.EvaluatePublishedReviewCoverage(s.Workdir, planStem, doc, state)
-			}
-			blockers = append(blockers, commandErrorsToStatusErrors(coverageIssues)...)
+			blockers = s.handoffCoverage(planStem, doc, state, evidenceCtx, mergedRemotePR(remoteEvidenceFacts(facts)))
 			if len(blockers) == 0 {
 				result.State.CurrentNode = "execution/finalize/await_merge"
 			}
+			result.Summary, result.NextAction = mergeHandoffAdvice(facts, blockers)
 		}
 	default:
 		return Result{
@@ -240,8 +237,10 @@ func (s Service) Snapshot() Result {
 	}
 
 	result.Blockers = blockers
-	result.Summary = buildSummary(result.State.CurrentNode, facts, reviewCtx, blockers, currentPlan, planApproved)
-	result.NextAction = buildNextActions(result.State.CurrentNode, facts, reviewCtx, blockers, planApproved)
+	if result.Summary == "" {
+		result.Summary = buildSummary(result.State.CurrentNode, facts, reviewCtx, blockers, currentPlan, planApproved)
+		result.NextAction = buildNextActions(result.State.CurrentNode, facts, reviewCtx, blockers, planApproved)
+	}
 	if doc.UsesLightweightProfile() &&
 		(result.State.CurrentNode == "execution/finalize/publish" || result.State.CurrentNode == "execution/finalize/await_merge") {
 		action := NextAction{
@@ -624,7 +623,28 @@ func applyRemoteHandoffFacts(s Service, facts *Facts, evidenceCtx *evidenceConte
 		return
 	}
 	observation := remote.Service{Workdir: s.Workdir, RunCommand: s.RunCommand}.ObserveHandoff(identity)
-	ensureEvidenceFacts(facts).Remote = mapRemoteEvidenceObservation(facts, observation)
+	ensureEvidenceFacts(facts).Remote = mapRemoteEvidenceObservation(facts, observation, evidenceCtx.candidateChanged(s.Workdir, observation.PR))
+}
+
+func (ctx *evidenceContext) recordedHead() string {
+	if ctx.Sync != nil && ctx.Sync.Status == "fresh" {
+		return strings.TrimSpace(ctx.Sync.HeadCommit)
+	}
+	return strings.TrimSpace(ctx.Publish.Commit)
+}
+
+// A green check and a fresh comparison can both survive a change of commits.
+func (ctx *evidenceContext) candidateChanged(workdir string, pr remote.PRObservation) bool {
+	head := ctx.recordedHead()
+	if head == "" && ctx.Sync != nil && ctx.Sync.Status == "not_applied" && pr.HeadRefOID != "" {
+		// With no published commit, land checks the local candidate.
+		head, _ = reviewcoverage.ResolveCommit(workdir, "HEAD")
+	}
+	if head != "" && pr.HeadRefOID != "" && head != pr.HeadRefOID {
+		return true
+	}
+	return ctx.Sync != nil && ctx.Sync.Status == "fresh" &&
+		(ctx.Sync.PRURL != ctx.Publish.PRURL || (pr.BaseRefOID != "" && ctx.Sync.BaseCommit != pr.BaseRefOID))
 }
 
 func ensureEvidenceFacts(facts *Facts) *contracts.StatusEvidenceFacts {
@@ -634,7 +654,7 @@ func ensureEvidenceFacts(facts *Facts) *contracts.StatusEvidenceFacts {
 	return facts.Evidence
 }
 
-func mapRemoteEvidenceObservation(facts *Facts, observation remote.HandoffObservation) *contracts.StatusRemoteEvidence {
+func mapRemoteEvidenceObservation(facts *Facts, observation remote.HandoffObservation, candidateChanged bool) *contracts.StatusRemoteEvidence {
 	out := &contracts.StatusRemoteEvidence{
 		Observation: remoteObservationCompleteness(observation),
 		Degraded:    mapRemoteDegradations(observation.Degraded),
@@ -654,12 +674,12 @@ func mapRemoteEvidenceObservation(facts *Facts, observation remote.HandoffObserv
 	if strings.TrimSpace(observation.Sync.MergePolicy) != "" {
 		out.MergePolicy = &contracts.StatusRemoteEvidenceStatus{Status: observation.Sync.MergePolicy}
 	}
-	out.Assessment = remoteAssessment(facts, out)
+	out.Assessment = remoteAssessment(facts, out, candidateChanged)
 	out.Message = remoteMessage(out)
 	return out
 }
 
-func remoteAssessment(facts *Facts, remoteFacts *contracts.StatusRemoteEvidence) string {
+func remoteAssessment(facts *Facts, remoteFacts *contracts.StatusRemoteEvidence, candidateChanged bool) string {
 	if remoteFacts == nil || remoteFacts.Observation == "unavailable" {
 		return "manual_evidence_required"
 	}
@@ -674,9 +694,6 @@ func remoteAssessment(facts *Facts, remoteFacts *contracts.StatusRemoteEvidence)
 	}
 	remoteCI := remoteCIStatusFrom(remoteFacts)
 	remoteSync := remoteSyncStatusFrom(remoteFacts)
-	if remoteCI == "" && remoteSync == "" {
-		return "manual_evidence_required"
-	}
 	recordedReady := recordedPublishStatus(facts) == "recorded" &&
 		strings.TrimSpace(recordedPRURL(facts)) != "" &&
 		(recordedCIStatus(facts) == "success" || recordedCIStatus(facts) == "not_applied") &&
@@ -698,6 +715,15 @@ func remoteAssessment(facts *Facts, remoteFacts *contracts.StatusRemoteEvidence)
 	}
 	if remoteCI == "failed" || remoteSync == "stale" || remoteSync == "conflicted" {
 		return "repair_remote"
+	}
+	if candidateChanged {
+		if remoteSync == "fresh" {
+			return "refresh_available"
+		}
+		return "candidate_invalidated"
+	}
+	if remoteCI == "" && remoteSync == "" {
+		return "manual_evidence_required"
 	}
 	if remoteCanRefreshRecorded(facts, remoteFacts) {
 		return "refresh_available"
@@ -727,9 +753,9 @@ func remoteMessage(remoteFacts *contracts.StatusRemoteEvidence) string {
 	}
 	switch remoteFacts.Assessment {
 	case "matches_recorded":
-		return "Remote PR facts match the recorded evidence that already drives the workflow node."
+		return "Remote checks and sync match the recorded evidence."
 	case "refresh_available":
-		return "Remote PR facts can be recorded as durable CI and sync evidence."
+		return "Refresh the available evidence for the current PR."
 	case "wait_for_remote":
 		return "Remote PR facts are not ready yet; wait before recording final evidence."
 	case "repair_remote":
@@ -739,7 +765,7 @@ func remoteMessage(remoteFacts *contracts.StatusRemoteEvidence) string {
 	case "manual_evidence_required":
 		return "Remote PR facts are unavailable or incomplete; use manual evidence fallback when the facts are known."
 	case "candidate_invalidated":
-		return "Recorded evidence is merge-ready, but live remote facts show the candidate should be repaired or refreshed before merge approval."
+		return "Live PR facts require repair or updated evidence before merge approval."
 	case "merged_pending_land":
 		return "The recorded PR is already merged; record the merge through harness and finish post-merge bookkeeping."
 	default:
@@ -832,7 +858,7 @@ func remoteEvidenceUnavailable(facts *Facts, degradation remote.Degradation) *co
 		Observation: "unavailable",
 		Degraded:    mapRemoteDegradations([]remote.Degradation{degradation}),
 	}
-	out.Assessment = remoteAssessment(facts, out)
+	out.Assessment = remoteAssessment(facts, out, false)
 	out.Message = remoteMessage(out)
 	return out
 }
@@ -879,6 +905,84 @@ func archivedCandidateReadyForMerge(evidenceCtx *evidenceContext) bool {
 		return false
 	}
 	return true
+}
+
+func (s Service) handoffCoverage(planStem string, doc *plan.Document, state *runstate.State, ctx *evidenceContext, merged bool) []StatusError {
+	issues := lifecycle.EvaluatePublishedReviewCoverage(s.Workdir, planStem, doc, state, ctx.Publish, ctx.Sync)
+	if len(issues) > 0 || merged || ctx.recordedHead() == "" {
+		// Without a recorded commit the published check already used the checkout.
+		return issues
+	}
+
+	// The PR itself is covered. Still protect against unpublished local edits
+	// before merge, without requiring a post-merge checkout to match the PR.
+	local, err := reviewcoverage.CaptureCandidate(s.Workdir)
+	if err != nil {
+		return []StatusError{{Path: "review.worktree", Message: err.Error()}}
+	}
+	if local.HeadSHA != ctx.recordedHead() && len(lifecycle.EvaluateArchivedReviewCoverage(s.Workdir, planStem, doc, state)) > 0 {
+		return []StatusError{{Path: "review.worktree", Message: "The local checkout differs from the recorded PR and its review coverage could not be confirmed."}}
+	}
+	return nil
+}
+
+func mergeHandoffAdvice(facts *Facts, blockers []StatusError) (string, []NextAction) {
+	remoteFacts := remoteEvidenceFacts(facts)
+	merged := mergedRemotePR(remoteFacts)
+	if remoteFacts != nil && remoteFacts.Assessment == "refresh_available" {
+		return "The recorded evidence is out of date for this PR.", []NextAction{
+			{Command: strPtr("harness evidence refresh"), Description: "Refresh the current PR evidence, then check review coverage again."},
+		}
+	}
+	if !merged && remoteBlocksMergeApproval(facts) {
+		actions := remoteHandoffNextActions(facts)
+		if len(actions) == 0 && remoteFacts.Assessment == "candidate_invalidated" && remoteFacts.Sync == nil {
+			actions = append(actions, manualSyncAction())
+		} else if len(actions) == 0 {
+			actions = append(actions, NextAction{Description: "Verify the current PR and update its evidence before requesting merge approval."})
+		}
+		return remoteFacts.Message, actions
+	}
+	if len(blockers) > 0 {
+		switch blockers[0].Path {
+		case "evidence.sync":
+			return "The sync record does not identify the published PR.", []NextAction{manualSyncAction()}
+		case "review.commit":
+			return "A recorded commit is unavailable locally.", []NextAction{
+				{Description: "Verify the recorded IDs, fetch the missing PR and base commits, then run harness status again."},
+			}
+		case "review.worktree":
+			return "The local checkout needs attention before merge handoff.", []NextAction{
+				{Description: "Check local changes against the published PR and reconcile the checkout before handoff."},
+			}
+		}
+		if merged {
+			return "The merged PR has a review coverage blocker.", []NextAction{
+				{Description: "Check the merged changes against the reviewed commit and resolve the coverage gap before recording the merge."},
+			}
+		}
+		return "Review does not cover the recorded candidate.", []NextAction{
+			{Description: "Reopen with `harness reopen --mode finalize-fix`, review the current candidate, and archive it again before merge handoff."},
+		}
+	}
+	if merged {
+		return remoteFacts.Message, remoteHandoffNextActions(facts)
+	}
+	return "The archived PR is ready for a merge decision.", []NextAction{
+		{Description: "Verify separate human authorization to merge this PR. Honor explicit delegation within its scope."},
+		{
+			Command:     strPtr(fmt.Sprintf("harness land --pr %s [--commit <sha>]", recordedPRURL(facts))),
+			Description: "Immediately after merging, record the merge before syncing or cleaning up the worktree.",
+		},
+		{Description: "If new feedback or remote changes invalidate the archived candidate, reopen with `harness reopen --mode finalize-fix` for narrow repair or `harness reopen --mode new-step` when the change deserves a new unfinished step."},
+	}
+}
+
+func manualSyncAction() NextAction {
+	return NextAction{
+		Command:     strPtr("harness evidence submit --kind sync --input <json>"),
+		Description: "Verify the published PR and record the sync result for its base and head commits.",
+	}
 }
 
 func buildSummary(node string, facts *Facts, reviewCtx *reviewContext, blockers []StatusError, currentPlan *runstate.CurrentPlan, planApproved bool) string {
@@ -946,8 +1050,6 @@ func buildSummary(node string, facts *Facts, reviewCtx *reviewContext, blockers 
 		return "Plan has a clean finalize review and is ready to archive."
 	case "execution/finalize/publish":
 		return "Plan is archived, but external publish, CI, or sync evidence is still keeping it from merge-ready handoff."
-	case "execution/finalize/await_merge":
-		return "The archived PR is ready for a merge decision."
 	case "land":
 		return "Merge has been recorded and required post-merge bookkeeping is still in progress."
 	}
@@ -1034,35 +1136,7 @@ func buildNextActions(node string, facts *Facts, reviewCtx *reviewContext, block
 			{Command: strPtr("harness archive"), Description: "Archive the current plan now that the closeout notes and follow-up links are ready."},
 		}
 	case "execution/finalize/publish":
-		if len(blockers) > 0 {
-			return []NextAction{
-				{Command: nil, Description: "The archived branch no longer matches its reviewed candidate. Reopen with `harness reopen --mode finalize-fix`, review the current candidate, and archive it again before merge handoff."},
-			}
-		}
 		return buildPublishNextActions(facts)
-	case "execution/finalize/await_merge":
-		actions := remoteHandoffNextActions(facts)
-		if !mergedRemotePR(remoteEvidenceFacts(facts)) {
-			if remoteBlocksMergeApproval(facts) {
-				actions = append(actions, NextAction{
-					Command:     nil,
-					Description: "Repair or refresh the remote handoff before asking for merge approval.",
-				})
-			} else {
-				actions = append(actions, NextAction{Command: nil, Description: "Verify separate human authorization to merge this PR. Honor explicit delegation within its scope."})
-				if facts != nil && strings.TrimSpace(recordedPRURL(facts)) != "" {
-					actions = append(actions, NextAction{
-						Command:     strPtr(fmt.Sprintf("harness land --pr %s [--commit <sha>]", recordedPRURL(facts))),
-						Description: "Immediately after merging, record the merge before syncing or cleaning up the worktree.",
-					})
-				}
-			}
-		}
-		actions = append(actions, NextAction{
-			Command:     nil,
-			Description: "If new feedback or remote changes invalidate the archived candidate, reopen with `harness reopen --mode finalize-fix` for narrow repair or `harness reopen --mode new-step` when the change deserves a new unfinished step.",
-		})
-		return actions
 	case "land":
 		return []NextAction{
 			{Command: nil, Description: "Finish required post-merge bookkeeping and cleanup while the plan is in land: rely on the forge merge record when it is sufficient; add a PR comment or issue update only for material unresolved, deployment, or follow-up context; then sync local branches."},
@@ -1172,6 +1246,9 @@ func remoteHandoffNextActions(facts *Facts) []NextAction {
 			Description: "Recorded PR is no longer open; repair or replace the publish handoff before recording merge-ready evidence.",
 		})
 		return actions
+	}
+	if remoteFacts.PR != nil && remoteFacts.PR.Draft {
+		actions = append(actions, NextAction{Description: "Wait for the draft PR to be ready for review."})
 	}
 	if remoteFacts.CI != nil {
 		switch remoteFacts.CI.Status {
