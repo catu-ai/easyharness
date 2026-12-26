@@ -77,8 +77,10 @@ against the live issue list.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T21:40:36+08:00
+- Revision: 1
+- Validation: Replayed two upgrades and an unauthorized overwrite with fresh agents. Checked eight skills, generated assets, three install layouts, scripts/validate-release and go vet. Reconciled all 31 issues with GitHub.
+- Review: Independent integrated review passed with no findings.
+- Delivered: Workers route decisions and evidence to the controller. Even one-line replies explain how to use the result. Shortened both triage guides and retired the separate investigation profile proposal. Closed 27 issues as not planned and one as fixed.
+- Not Delivered: No CLI, release or downstream changes. Three existing issues remain open for worktree routing (#248), paths in command output (#177) and change previews (#278).
 - Follow-Up Issues: NONE
