@@ -1,6 +1,7 @@
 ---
 template_version: 0.3.0
-created_at: 2026-12-26T17:24:43+08:00
+created_at: "2026-12-26T17:24:43+08:00"
+approved_at: "2026-12-26T17:26:12+08:00"
 source_type: direct_request
 source_refs: []
 size: L
