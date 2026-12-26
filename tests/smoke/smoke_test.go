@@ -322,6 +322,75 @@ func TestInitBootstrapsFreshRepository(t *testing.T) {
 	}
 }
 
+func TestInitRetiresManagedDiscoveryInBothLayouts(t *testing.T) {
+	for _, layout := range []struct {
+		agent, instructions, skills string
+	}{
+		{"codex", "AGENTS.md", ".agents/skills"},
+		{"claude", "CLAUDE.md", ".claude/skills"},
+	} {
+		t.Run(layout.agent, func(t *testing.T) {
+			w := support.NewWorkspace(t)
+			w.WriteFile(t, layout.instructions, []byte(`Local rules
+<!-- easyharness:begin version="v0.7.0" -->
+Use harness-discovery.
+<!-- easyharness:end -->
+`))
+			retired := layout.skills + "/harness-discovery/SKILL.md"
+			w.WriteFile(t, retired, []byte(`---
+name: harness-discovery
+description: Explore the problem.
+metadata:
+  easyharness-managed: "true"
+  easyharness-version: v0.7.0
+---
+`))
+			args := []string{"repo", "init"}
+			if layout.agent == "claude" {
+				args = append(args, "--agent", layout.agent, "--instructions-file", layout.instructions, "--skills-dir", layout.skills)
+			}
+			preview := support.Run(t, w.Root, "repo", "skills", "install", "--agent", layout.agent, "--dir", layout.skills, "--diff")
+			support.RequireSuccess(t, preview)
+			support.RequireContains(t, preview.Stdout, "--- a/"+retired+"\n+++ /dev/null")
+			support.RequireFileExists(t, w.Path(retired))
+
+			support.RequireSuccess(t, support.Run(t, w.Root, args...))
+			rules, err := os.ReadFile(w.Path(layout.instructions))
+			if err != nil {
+				t.Fatal(err)
+			}
+			support.RequireContains(t, string(rules), "Local rules")
+			support.RequireContains(t, string(rules), layout.skills)
+			if strings.Contains(string(rules), "harness-discovery") {
+				t.Fatalf("retired guidance remains in %s", layout.instructions)
+			}
+			want := []string{"harness-execute", "harness-explain", "harness-land", "harness-plan", "harness-reviewer"}
+			entries, err := os.ReadDir(w.Path(layout.skills))
+			if err != nil || len(entries) != len(want) {
+				t.Fatalf("expected five skill directories, got %v, err=%v", entries, err)
+			}
+			for _, name := range want {
+				support.RequireFileExists(t, w.Path(layout.skills+"/"+name+"/SKILL.md"))
+				support.RequireContains(t, string(rules), name)
+			}
+
+			// The name alone never gives the installer ownership.
+			const personal = "---\nname: harness-discovery\ndescription: My own notes.\n---\n"
+			w.WriteFile(t, retired, []byte(personal))
+			again := support.Run(t, w.Root, args...)
+			support.RequireSuccess(t, again)
+			for _, action := range support.RequireJSONResult[bootstrapResult](t, again).Actions {
+				if action.Kind != "noop" {
+					t.Fatalf("unexpected change on refresh: %#v", action)
+				}
+			}
+			if got, err := os.ReadFile(w.Path(retired)); err != nil || string(got) != personal {
+				t.Fatalf("user skill changed: %q, err=%v", got, err)
+			}
+		})
+	}
+}
+
 func TestInitDryRunDoesNotWriteRepositoryFiles(t *testing.T) {
 	workspace := support.NewWorkspace(t)
 

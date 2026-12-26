@@ -44,7 +44,7 @@ by what the user can accept and merge independently.
   evidence to challenge an assumption, and isolate a real user decision.
 - [x] Agents distinguish direct work, separate plans and PRs in requested
   visible threads, and a single inseparable coordinated candidate.
-- [ ] Fresh and refreshed Codex and Claude installs have Plan, Execute,
+- [x] Fresh and refreshed Codex and Claude installs have Plan, Execute,
   Reviewer, Land and Explain. Refresh preserves user content, removes
   managed Discovery and is repeatable. Active guidance and tests agree.
 
@@ -70,7 +70,7 @@ by what the user can accept and merge independently.
 
 ### Step 2: Verify the five-skill pack
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Exercise live skill names in existing tests and cover removal
   of an obsolete managed package while retaining user-owned files.
 - Covers: Criterion 3
