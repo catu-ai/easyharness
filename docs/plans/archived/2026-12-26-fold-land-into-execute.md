@@ -79,8 +79,18 @@ installs. Repeat affected checks and agent trials on the combined pack.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:19:43+08:00
+- Revision: 1
+- Validation: Both layouts refreshed from v0.7.0 to match new installs.
+  Previews left files intact. A second refresh made no changes. Six fresh
+  agents chose the expected actions for delegated and missing authority,
+  changed evidence and two interruptions. Repository tests, Go vet and
+  both generated artifact checks passed.
+- Review: Independent full review passed without findings. The reviewer
+  reproduced refresh, repair and merge bookkeeping through idle.
+- Delivered: Execute covers authorized merge and recovery. Both layouts
+  now install four skills. The shared regression checks both retired
+  packages and preserves user-owned skills with the same names.
+- Not Delivered: Agent trials used decision snapshots. No CLI change,
+  release or downstream installation.
 - Follow-Up Issues: NONE
