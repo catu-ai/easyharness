@@ -17,9 +17,11 @@ func TestRunCommandWithTimeoutReportsCommandAndOutput(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		return
 	case os.Getenv("EASYHARNESS_TIMEOUT_HELPER_RUN_WITH_OPTIONS") == "1":
+		// This subprocess runs the sleeping helper in place of the CLI.
+		buildOnce.Do(func() { buildPath = os.Args[0] })
 		RunWithOptions(t, RunOptions{
-			Workdir: RepoRoot(t),
-			Args:    []string{"ui", "--port", "0", "--no-open"},
+			Args:    []string{"-test.run=TestRunCommandWithTimeoutReportsCommandAndOutput"},
+			Env:     []string{"EASYHARNESS_TIMEOUT_HELPER_SLEEP=1"},
 			Timeout: 500 * time.Millisecond,
 		})
 		return
@@ -70,9 +72,9 @@ func TestRunWithOptionsReportsTimeout(t *testing.T) {
 
 	text := string(output)
 	for _, fragment := range []string{
-		"run harness [ui --port 0 --no-open] timed out after 500ms",
-		"stdout:",
-		"stderr:",
+		"run harness [-test.run=TestRunCommandWithTimeoutReportsCommandAndOutput] timed out after 500ms",
+		"helper stdout before sleep",
+		"helper stderr before sleep",
 	} {
 		if !strings.Contains(text, fragment) {
 			t.Fatalf("expected timeout output to contain %q, got:\n%s", fragment, text)

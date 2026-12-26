@@ -96,22 +96,10 @@ func CopyInstallerFixture(t *testing.T) string {
 		"assets",
 		"cmd",
 		"internal",
-		"scripts/build-embedded-ui",
 		"scripts/install-dev-harness",
 	} {
 		CopyPath(t, filepath.Join(sourceRoot, rel), filepath.Join(root, rel))
 	}
-	for _, rel := range []string{
-		"web/index.html",
-		"web/package.json",
-		"web/pnpm-lock.yaml",
-		"web/tsconfig.json",
-		"web/vite.config.ts",
-		"web/src",
-	} {
-		CopyPath(t, filepath.Join(sourceRoot, rel), filepath.Join(root, rel))
-	}
-	_ = os.RemoveAll(filepath.Join(root, "internal", "ui", "generated", "build"))
 	return root
 }
 
@@ -148,12 +136,6 @@ func InstallerEnv(t *testing.T, overrides map[string]string) []string {
 	if _, ok := overrides["GOFLAGS"]; !ok {
 		overrides["GOFLAGS"] = "-modcacherw"
 	}
-	if _, ok := overrides["COREPACK_HOME"]; !ok {
-		overrides["COREPACK_HOME"] = sharedInstallerCorepackHome(t)
-	}
-	if _, ok := overrides["NPM_CONFIG_STORE_DIR"]; !ok {
-		overrides["NPM_CONFIG_STORE_DIR"] = sharedInstallerPnpmStore(t)
-	}
 	return EnvWithOverrides(t, overrides)
 }
 
@@ -174,6 +156,31 @@ func InstallerPath(t *testing.T, extraDirs ...string) string {
 	t.Helper()
 	InitializeInstallerCaches(t)
 
+	return smokePath(os.Getenv("PATH"), extraDirs)
+}
+
+func ReleaseSmokePath(t *testing.T, extraToolPaths ...string) string {
+	t.Helper()
+
+	goPath, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatalf("find go on PATH: %v", err)
+	}
+	toolPaths := []string{goPath}
+	toolPaths = append(toolPaths, extraToolPaths...)
+
+	return ReleaseSmokePathFromToolPaths(os.Getenv("PATH"), toolPaths...)
+}
+
+func ReleaseSmokePathFromToolPaths(currentPath string, toolPaths ...string) string {
+	dirs := make([]string, 0, len(toolPaths))
+	for _, toolPath := range toolPaths {
+		dirs = append(dirs, filepath.Dir(toolPath))
+	}
+	return smokePath(currentPath, dirs)
+}
+
+func smokePath(currentPath string, extraDirs []string) string {
 	var dirs []string
 	seen := make(map[string]bool)
 	addDir := func(dir string) {
@@ -187,53 +194,6 @@ func InstallerPath(t *testing.T, extraDirs ...string) string {
 	for _, dir := range extraDirs {
 		addDir(dir)
 	}
-	addDir(filepath.Join(RepoRoot(t), "web", "node_modules", ".bin"))
-	addDir(filepath.Join(RepoRoot(t), "node_modules", ".bin"))
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		addDir(dir)
-	}
-	addDir("/usr/bin")
-	addDir("/bin")
-	addDir("/usr/sbin")
-	addDir("/sbin")
-
-	return strings.Join(dirs, string(os.PathListSeparator))
-}
-
-func ReleaseSmokePath(t *testing.T, extraToolPaths ...string) string {
-	t.Helper()
-
-	toolPaths := make([]string, 0, len(extraToolPaths)+2)
-	if goPath, err := exec.LookPath("go"); err == nil {
-		toolPaths = append(toolPaths, goPath)
-	} else {
-		t.Fatalf("find go on PATH: %v", err)
-	}
-	if pnpmPath, err := exec.LookPath("pnpm"); err == nil {
-		toolPaths = append(toolPaths, pnpmPath)
-	} else {
-		t.Fatalf("find pnpm on PATH: %v", err)
-	}
-	toolPaths = append(toolPaths, extraToolPaths...)
-
-	return ReleaseSmokePathFromToolPaths(os.Getenv("PATH"), toolPaths...)
-}
-
-func ReleaseSmokePathFromToolPaths(currentPath string, toolPaths ...string) string {
-	var dirs []string
-	seen := make(map[string]bool)
-	addDir := func(dir string) {
-		if dir == "" || seen[dir] {
-			return
-		}
-		seen[dir] = true
-		dirs = append(dirs, dir)
-	}
-
-	for _, toolPath := range toolPaths {
-		addDir(filepath.Dir(toolPath))
-	}
-	addDir(filepath.Join(repoRoot(), "node_modules", ".bin"))
 	for _, dir := range filepath.SplitList(currentPath) {
 		addDir(dir)
 	}
@@ -295,11 +255,9 @@ func RequireSubstringOrder(t *testing.T, haystack, first, second string) {
 }
 
 var (
-	installerCacheOnce    sync.Once
-	installerGoCache      string
-	installerCorepackHome string
-	installerPnpmStore    string
-	installerCacheErr     error
+	installerCacheOnce sync.Once
+	installerGoCache   string
+	installerCacheErr  error
 )
 
 func sharedInstallerGoCache(t *testing.T) string {
@@ -308,83 +266,16 @@ func sharedInstallerGoCache(t *testing.T) string {
 	return installerGoCache
 }
 
-func sharedInstallerCorepackHome(t *testing.T) string {
-	t.Helper()
-	InitializeInstallerCaches(t)
-	return installerCorepackHome
-}
-
-func sharedInstallerPnpmStore(t *testing.T) string {
-	t.Helper()
-	InitializeInstallerCaches(t)
-	return installerPnpmStore
-}
-
 func initializeSharedInstallerCaches() {
 	installerCacheOnce.Do(func() {
-		root, err := os.MkdirTemp("", "easyharness-install-smoke-cache-*")
-		if err != nil {
-			installerCacheErr = err
-			return
-		}
-		installerGoCache = filepath.Join(root, "go-build")
-		installerCorepackHome = filepath.Join(root, "corepack")
-		installerPnpmStore = filepath.Join(root, "pnpm-store")
-		if err := os.MkdirAll(installerGoCache, 0o755); err != nil {
-			installerCacheErr = err
-			return
-		}
-		if err := os.MkdirAll(installerCorepackHome, 0o755); err != nil {
-			installerCacheErr = err
-			return
-		}
-		if err := os.MkdirAll(installerPnpmStore, 0o755); err != nil {
-			installerCacheErr = err
+		installerGoCache, installerCacheErr = os.MkdirTemp("", "easyharness-install-smoke-cache-*")
+		if installerCacheErr != nil {
 			return
 		}
 		if _, err := runOutputWithTimeout(repoRoot(), "go", "mod", "download"); err != nil {
 			installerCacheErr = fmt.Errorf("warm installer Go module cache: %w", err)
-			return
-		}
-		cacheEnv := append(
-			os.Environ(),
-			"CI=true",
-			"COREPACK_HOME="+installerCorepackHome,
-			"NPM_CONFIG_STORE_DIR="+installerPnpmStore,
-		)
-		if _, err := runOutputWithEnvWithTimeout(repoRoot(), cacheEnv, "corepack", "prepare", "pnpm@10.32.1", "--activate"); err != nil {
-			installerCacheErr = fmt.Errorf("warm installer Corepack cache: %w", err)
-			return
-		}
-		if _, err := runOutputWithEnvWithTimeout(repoRoot(), cacheEnv, "pnpm", "--dir", "web", "fetch", "--frozen-lockfile"); err != nil {
-			installerCacheErr = fmt.Errorf("warm installer pnpm store: %w", err)
-			return
 		}
 	})
-}
-
-func runOutputWithEnvWithTimeout(workdir string, env []string, argv ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), DefaultCommandTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = workdir
-	cmd.Env = env
-
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	err := cmd.Run()
-	output := stdout.String() + stderr.String()
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return output, fmt.Errorf("run command %v timed out after %s", argv, DefaultCommandTimeout)
-	}
-	if err != nil {
-		return output, fmt.Errorf("run command %v: %w\n%s", argv, err, output)
-	}
-	return output, nil
 }
 
 func WriteFixtureFile(t *testing.T, path, contents string, mode os.FileMode) {

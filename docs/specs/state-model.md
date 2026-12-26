@@ -69,26 +69,17 @@ together or a process exits during persistence.
 
 ### Read-Model Purity
 
-Read-model services resolve snapshots from the current tracked plan,
-CLI-owned runtime artifacts, and append-only evidence or review records. They
-must not acquire mutation locks, create lock files, rewrite workflow state,
-append timeline events, or refresh machine-local watchlist recency.
+The status resolver reads the current plan, CLI-owned runtime artifacts,
+review records and evidence. It must not acquire mutation locks, create lock
+files or rewrite state. If it observes a transition between writes to related
+files, it should report a conservative result, warning or error based on the
+available data.
 
-This rule applies to status resolution as a library/read-model operation and
-to UI/API/dashboard resource reads. A read-model caller may observe a momentary
-multi-file transition while another command is mutating local artifacts. The
-reader should surface a conservative degraded result, warning, or error from
-the files it can read rather than hiding the possibility behind a read lock.
-
-Agent-facing CLI commands may add command-level coordination around a
-read-model snapshot when their public contract calls for it. In particular,
-`harness status` may briefly wait for a state mutation lock to settle before
-resolving a snapshot, as defined in [CLI Contract](./cli-contract.md). That
-settle behavior belongs to the CLI checkpoint command, not to the underlying
-status read model. The settle check must be passive and non-destructive: it
-must not create a missing lock file, must not use the ordinary mutation-lock
-acquisition helper as its probe, and must not hold any mutation lock while
-resolving the snapshot.
+Before resolving a snapshot, `harness status` may briefly wait for a state
+mutation lock to settle as defined in [CLI Contract](./cli-contract.md).
+This check belongs to the CLI command. It must not create a missing lock file,
+use the mutation-lock acquisition helper as a probe or hold a mutation lock
+while resolving the snapshot.
 
 ### Durable Plan, Disposable Runtime
 
@@ -168,9 +159,6 @@ Agents and scripts should resolve these roots with
   and continuous full-plus-repair-delta finalize coverage; optional
   reviewer-provided finding locations remain preserved in submission and
   decision artifacts
-- append-only timeline event indexes under the local runtime root resolved by
-  `harness repo config get paths.local_runtime`, defaulting to
-  `.local/harness/plans/<plan-stem>/events.jsonl`
 - append-only `ci`, `publish`, and `sync` evidence records
 - archive milestones
 - reopen milestones, including the explicit reopen mode
@@ -266,19 +254,11 @@ starts a new full root rather than creating a delta that cannot aggregate. If
 the old tip has unresolved findings, inference fails before creating a round;
 only restored ancestry or an explicit full replacement may proceed.
 
-The mutation surfaces around those runtime artifacts stay split on purpose:
-
-- `.state-mutation.lock` serializes rewrites of plan-local `state.json`
-- `.review-mutation.lock` serializes review round creation and the atomic
-  submission/decision/coverage transaction
-- `.timeline-mutation.lock` serializes appends to the plan-local
-  `events.jsonl` index
-
-When a review command mutates both review artifacts and `state.json`, it should
-acquire the review mutation lock before the state mutation lock. Commands that
-only submit reviewer output should stay on the review-artifact path and should
-not acquire the state mutation lock just because the round also has local
-state.
+Two locks protect each plan's runtime artifacts. `.state-mutation.lock`
+serializes rewrites of `state.json`. `.review-mutation.lock` serializes review
+round creation, submission and abort. All three review commands update both
+review artifacts and local state, so they acquire the review lock before the
+state lock. A submission commits the review decision and coverage together.
 
 Mutation commands should remain fail-fast on mutation-lock contention unless a
 more specific command contract says otherwise. Waiting for a mutation lock is

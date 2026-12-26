@@ -18,17 +18,8 @@ func TestCIWorkflowUsesDevelopmentValidationProfile(t *testing.T) {
 	workflow := string(workflowData)
 
 	support.RequireContains(t, workflow, `uses: actions/checkout@v6`)
-	support.RequireContains(t, workflow, `uses: pnpm/action-setup@v5`)
-	support.RequireContains(t, workflow, `version: 10.32.1`)
-	support.RequireContains(t, workflow, `run_install: false`)
-	support.RequireContains(t, workflow, `uses: actions/setup-node@v6`)
-	support.RequireContains(t, workflow, `node-version: "22"`)
-	support.RequireContains(t, workflow, `cache: pnpm`)
-	support.RequireContains(t, workflow, `cache-dependency-path: web/pnpm-lock.yaml`)
-	support.RequireContains(t, workflow, `run: corepack enable`)
 	support.RequireContains(t, workflow, `uses: actions/setup-go@v6`)
-	support.RequireContains(t, workflow, `run: scripts/validate`)
-	support.RequireSubstringOrder(t, workflow, `uses: pnpm/action-setup@v5`, `uses: actions/setup-node@v6`)
+	support.RequireSubstringOrder(t, workflow, `go-version-file: go.mod`, `run: scripts/validate`)
 }
 
 func TestValidationScriptsDefineDevelopmentAndReleaseProfiles(t *testing.T) {
@@ -47,7 +38,6 @@ func TestValidationScriptsDefineDevelopmentAndReleaseProfiles(t *testing.T) {
 		t.Fatalf("read scripts/validate: %v", err)
 	}
 	validate := string(validateData)
-	support.RequireContains(t, validate, "scripts/build-embedded-ui")
 	support.RequireContains(t, validate, "go test ./...")
 	support.RequireSubstringOrder(t, validate, `cd "${repo_root}"`, "go test ./...")
 

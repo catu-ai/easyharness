@@ -288,15 +288,13 @@ Reasons:
 - `resilience` is a clearer label than `chaos` for the repository's current
   failure modes
 
-If future scope introduces external services or a UI, the taxonomy may expand.
-
 ## Execution Model
 
 Recommended commands:
 
 - `scripts/validate`
-  - ordinary development validation: embedded UI assets plus default
-    package-local, smoke, release script/namespace, E2E, and resilience suite
+  - run the default Go suite, including package tests, smoke tests, release
+    script and namespace checks, E2E workflows, and resilience tests
 - `go test ./tests/smoke -count=1`
   - focused fast CLI smoke coverage
 - `go test ./tests/release -count=1`

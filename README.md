@@ -56,37 +56,10 @@ When you or the agent need the current workflow position, use:
 harness status
 ```
 
-When a human wants the machine-local dashboard home, use:
-
-```bash
-harness dashboard
-```
-
-`harness dashboard` starts the local harness dashboard and lands on the
-watchlist home at `/dashboard`. The home page prioritizes actionable
-workspaces by lifecycle state before falling back to watchlist recency inside
-each state. The UI stays workflow-safe: its dashboard-local write actions are
-explicit `Unwatch` operations, including per-workspace unwatch and bulk
-unwatch for missing or invalid workspace records. These actions only remove
-machine-local watchlist membership and do not mutate tracked workflow state.
-
-When a human wants to open the current repository directly in the same UI
-family, use:
-
-```bash
-harness ui
-```
-
-`harness ui` remains the compatibility entrypoint for the current repository.
-It starts the same local harness surface, ensures the current workspace is
-present in the machine-local watchlist, and opens that workspace detail route
-directly.
-
-Machine-local easyharness watchlist data defaults under `~/.easyharness`. Set
-`EASYHARNESS_HOME` to override that root when you want `watchlist.json` to
-live somewhere else on the current machine. Absolute values are used as-is;
-relative values are anchored under your home directory, and escaping relative
-paths such as `../escape` are rejected.
+Run this in the worktree you want to inspect. The JSON result gives the
+current workflow position in `state.current_node`, a short summary, and
+`next_actions`. Your agent can use it to resume work and explain what needs
+your attention.
 
 ## Stability
 
@@ -147,9 +120,8 @@ The current v0.2 harness surface centers on a few core ideas:
 - `workflow_profile: coordinated` lets one approved root candidate own flat
   agent-created subplans that can progress concurrently; the root remains the
   only approval, review, archive, publish, and land owner
-- `harness status --plan <subplan-id-or-path>` focuses one coordinated child;
-  the dashboard and UI continue to guarantee only the existing single-plan
-  experience, with coordinated visualization deferred
+- `harness status --plan <subplan-id-or-path>` shows one coordinated child
+  without changing which plan owns the workflow
 - finalize review uses one whole-candidate integrated reviewer with the fixed
   standard rubric and plan Review Focus; that reviewer may use bounded advisor
   subagents while retaining the sole judgment
@@ -157,8 +129,6 @@ The current v0.2 harness surface centers on a few core ideas:
   linked delta instead of forcing another full reread
 - agents can use `harness help <topic>` for on-demand product guidance that
   does not belong in always-loaded repo instructions or skills
-- `harness dashboard` is the built-in machine-local home for watched workspaces
-- `harness ui` opens the current repository in that same dashboard-owned UI family
 - agents use repo-local skills instead of reconstructing workflow from shell
   history
 
@@ -181,10 +151,9 @@ The root CLI currently ships:
 - `harness evidence refresh`
 - `harness status [--plan <subplan-id-or-path>]`
 - `harness help [topic ...]`
-- `harness dashboard`
-- `harness ui`
-- `harness review start`
+- `harness review start [--full]`
 - `harness review submit`
+- `harness review abort --round <round-id>`
 - `harness archive`
 - `harness reopen --mode <finalize-fix|new-step>`
 - `harness land --pr <url> [--commit <sha>]`
