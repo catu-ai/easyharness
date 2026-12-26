@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -115,11 +116,7 @@ func (s Service) Init(opts Options) Result {
 	if len(errs) > 0 {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to prepare the bootstrap targets.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to write the bootstrap targets.", []CommandError{*err})
-	}
-
-	return s.successResultWithWarnings("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, writes, configWarnings)
+	return s.runWrites("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, writes, configWarnings)
 }
 
 func (s Service) InitConfig(opts Options) Result {
@@ -129,10 +126,7 @@ func (s Service) InitConfig(opts Options) Result {
 	if len(errs) > 0 {
 		return s.errorResult("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, "Unable to prepare the repo config target.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, "Unable to write the repo config target.", []CommandError{*err})
-	}
-	return s.successResultWithWarnings("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, writes, warnings)
+	return s.runWrites("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, writes, warnings)
 }
 
 func (s Service) RefreshConfig(opts Options) Result {
@@ -142,10 +136,7 @@ func (s Service) RefreshConfig(opts Options) Result {
 	if len(errs) > 0 {
 		return s.errorResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, "Unable to refresh the repo config target.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, "Unable to write the repo config target.", []CommandError{*err})
-	}
-	return s.successResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, writes)
+	return s.runWrites("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, writes, nil)
 }
 
 func (s Service) PlanConfigRefreshDiff() (string, []CommandError) {
@@ -226,12 +217,13 @@ func (s Service) Manage(resource, operation string, opts Options, diff bool) (Re
 		if len(errs) > 0 {
 			return fail("Unable to preview the "+resource+" target.", errs...)
 		}
-		return s.successResult(command, resource, operation, scope, agent, true, writes), text
+		return s.runWrites(command, resource, operation, scope, agent, true, writes, nil), text
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return fail("Unable to write the "+resource+" target.", *err)
+	result := s.runWrites(command, resource, operation, scope, agent, opts.DryRun, writes, nil)
+	if result.OK {
+		result.Warnings = s.repoConfigWarnings(scope)
 	}
-	return s.successResultWithWarnings(command, resource, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope)), ""
+	return result, ""
 }
 
 func (s Service) resolveSkillsDir(agent, scope, override, flag string) (string, error) {
@@ -767,36 +759,44 @@ func (s Service) renderCanonicalSkillFiles() (map[string]map[string]string, erro
 	return skills, nil
 }
 
-func (s Service) applyWrites(writes []plannedWrite, dryRun bool) *CommandError {
-	if dryRun {
+func (write *plannedWrite) apply() error {
+	switch write.kind {
+	case ActionNoop:
 		return nil
-	}
-	for _, write := range writes {
-		switch write.kind {
-		case ActionNoop:
-			continue
-		case ActionDelete:
-			if err := os.Remove(write.path); err != nil && !os.IsNotExist(err) {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("remove path: %v", err)}
+	case ActionDelete:
+		if err := os.Remove(write.path); err != nil {
+			if !os.IsNotExist(err) {
+				return fmt.Errorf("remove path: %w", err)
 			}
-			pruneEmptyParents(filepath.Dir(write.path), write.pruneTo)
-		default:
-			if err := os.MkdirAll(filepath.Dir(write.path), 0o755); err != nil {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("create parent directory: %v", err)}
-			}
-			if err := os.WriteFile(write.path, write.content, 0o644); err != nil {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("write file: %v", err)}
-			}
+			write.kind = ActionNoop
+			write.details = "File is already absent."
+		}
+		pruneEmptyParents(filepath.Dir(write.path), write.pruneTo)
+	default:
+		if err := os.MkdirAll(filepath.Dir(write.path), 0o755); err != nil {
+			return fmt.Errorf("create parent directory: %w", err)
+		}
+		if err := os.WriteFile(write.path, write.content, 0o644); err != nil {
+			return fmt.Errorf("write file: %w", err)
 		}
 	}
 	return nil
 }
 
-func (s Service) successResult(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite) Result {
-	return s.successResultWithWarnings(command, resource, operation, scope, agent, dryRun, writes, nil)
-}
-
-func (s Service) successResultWithWarnings(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite, warnings []string) Result {
+func (s Service) runWrites(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite, warnings []string) Result {
+	if !dryRun {
+		for i := range writes {
+			if err := writes[i].apply(); err != nil {
+				done := toActions(s.Workdir, writes[:i])
+				done = slices.DeleteFunc(done, func(a Action) bool { return a.Kind == ActionNoop })
+				failure := CommandError{Path: pathLabel(s.Workdir, writes[i].path), Message: err.Error()}
+				summary := fmt.Sprintf("Stopped at %s after %d completed change(s).", failure.Path, len(done))
+				result := s.errorResult(command, resource, operation, scope, agent, false, summary, []CommandError{failure})
+				result.Actions = done
+				return result
+			}
+		}
+	}
 	return Result{
 		OK:         true,
 		Command:    command,

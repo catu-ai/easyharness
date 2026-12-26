@@ -44,7 +44,7 @@ with an empty action list.
 - [x] Missing directories and a linked shared skills root still work.
       Preview leaves files alone, apply preserves the link and unrelated
       content, and a second init needs no changes.
-- [ ] If a write fails after planning, the result reports failure, names
+- [x] If a write fails after planning, the result reports failure, names
       the failed path and lists the completed changes only.
 
 ## Review Focus
@@ -68,7 +68,7 @@ with an empty action list.
 
 ### Step 2: Report completed changes when a write fails
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The shared apply path returns completed changes with the error. Document both failure modes.
 - Covers: Criterion 3
 - Check: Force a deterministic failure after a successful change and check the result against disk.

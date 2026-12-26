@@ -136,3 +136,33 @@ func TestInitUsesSharedSkillsDirectory(t *testing.T) {
 		t.Fatalf("changed shared notes: %q, %v", data, err)
 	}
 }
+
+func TestWriteFailureReportsOnlyCompletedChanges(t *testing.T) {
+	root := t.TempDir()
+	service := testService(root)
+	// A directory appears at the second file after planning.
+	first, blocked, last := filepath.Join(root, "first"), filepath.Join(root, "blocked"), filepath.Join(root, "last")
+	writes := []plannedWrite{
+		{path: first, kind: ActionCreate, content: []byte("saved")},
+		{path: filepath.Join(root, "unchanged"), kind: ActionNoop},
+		{path: filepath.Join(root, "vanished"), kind: ActionDelete, pruneTo: root},
+		{path: blocked, kind: ActionCreate},
+		{path: last, kind: ActionCreate},
+	}
+	if err := os.Mkdir(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	result := service.runWrites("repo init", ResourceBootstrap, OperationInstall, ScopeRepo, defaultAgent, false, writes, nil)
+	if result.OK || len(result.Errors) != 1 || result.Errors[0].Path != "blocked" {
+		t.Fatalf("expected failure at blocked: %+v", result)
+	}
+	if len(result.Actions) != 1 || result.Actions[0].Path != "first" || result.Actions[0].Kind != ActionCreate {
+		t.Fatalf("unexpected completed actions: %+v", result.Actions)
+	}
+	if data, err := os.ReadFile(first); err != nil || string(data) != "saved" {
+		t.Fatalf("missing completed write: %q, %v", data, err)
+	}
+	if _, err := os.Stat(last); !os.IsNotExist(err) {
+		t.Fatalf("unexpected write after failure: %v", err)
+	}
+}
