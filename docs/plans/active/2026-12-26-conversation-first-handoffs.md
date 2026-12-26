@@ -15,9 +15,12 @@ early and understand what actually shipped. One controller handles the work.
 
 ### Decisions and Constraints
 
-- Explain what the person will see, including surprising defaults. Resolve
-  factual questions independently. Ask about consequential tradeoffs that
-  remain open. A plan cannot silently supply a preference or new authority.
+- Show the intended outcome and surprising defaults before work starts.
+  Use that conversation to resolve choices that would change the goal.
+- Assume the user may then be away. Within the grant, choose the best
+  reversible path that preserves intent and disclose the choice at handoff.
+  If a tradeoff exceeds the grant, isolate it, finish everything else and
+  bring back a concrete comparison. Silence grants no new authority.
 - Follow explicit delegation. Keep current approval and independent review
   requirements. Use the repository's actual checks, including local tests.
 
@@ -37,16 +40,17 @@ early and understand what actually shipped. One controller handles the work.
 
 - [ ] Before approval the controller conveys the expected result and material
       choices directly. A simple change needs no invented design question.
-- [ ] A worker or reviewer can spot a change in meaning against the original
-      request, raise it before commitment and continue unaffected work.
+- [ ] Workers and reviewers check actual behavior against the original intent.
+      The controller handles routine decisions without waiting, preserves the
+      agreed result and pauses only actions that really need new input.
 - [ ] Delivery shows the change, evidence, relevant deviations, judgment,
       uncertainty and the decision still needed. PRs lead with the result
       and use a concrete example when useful. No mandatory questionnaire.
 
 ## Review Focus
 
-- Can a plausible but misleading substitute pass unnoticed? Can routine work
-  proceed without extra check-ins? Check that delegation stays within its grant.
+- Can a plausible substitute pass unnoticed? When the user is asleep, can
+  the team make useful progress without inventing permission or preferences?
 
 ## Deferred Items
 
@@ -63,8 +67,8 @@ early and understand what actually shipped. One controller handles the work.
 ## Validation Strategy
 
 - Check generated copies and repository tests. Exercise paired scenarios with
-  fresh agents, including a simple edit, a missing comparison, a silent default
-  and a merge handoff. Compare a proposed PR body with a real example.
+  fresh agents, including a simple edit, a missing comparison, a silent default,
+  overnight work and a merge handoff. Compare a PR body with a real example.
 
 ## Closeout
 
