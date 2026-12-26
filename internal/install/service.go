@@ -98,6 +98,10 @@ func (s Service) Init(opts Options) Result {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", []CommandError{{Path: "skills.dir", Message: err.Error()}})
 	}
 
+	if errs := s.checkTargetDirs(filepath.Dir(instructionsFile), skillsDir); len(errs) > 0 {
+		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", errs)
+	}
+
 	writes, errs := s.planInstructionsInstall(instructionsFile, skillsDir)
 	skillWrites, skillErrs := s.planSkillsInstall(skillsDir)
 	writes = append(writes, skillWrites...)
@@ -105,6 +109,9 @@ func (s Service) Init(opts Options) Result {
 	configWrites, configWarnings, configErrs := s.planRepoConfigInit()
 	writes = append(writes, configWrites...)
 	errs = append(errs, configErrs...)
+	if len(errs) == 0 {
+		errs = s.checkInitPaths(writes)
+	}
 	if len(errs) > 0 {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to prepare the bootstrap targets.", errs)
 	}
@@ -195,8 +202,8 @@ func (s Service) Manage(resource, operation string, opts Options, diff bool) (Re
 	if resource == ResourceInstructions {
 		dir = filepath.Dir(targetFile)
 	}
-	if err := checkTargetDir(dir); err != nil {
-		return fail(resolve, CommandError{Path: pathLabel(s.Workdir, dir), Message: err.Error()})
+	if errs := s.checkTargetDirs(dir); len(errs) > 0 {
+		return fail(resolve, errs...)
 	}
 
 	var writes []plannedWrite
@@ -290,6 +297,35 @@ func (s Service) codexHome() (string, error) {
 		return "", fmt.Errorf("resolve user home: empty path")
 	}
 	return filepath.Join(home, ".codex"), nil
+}
+
+func (s Service) checkTargetDirs(dirs ...string) []CommandError {
+	for _, dir := range dirs {
+		if err := checkTargetDir(dir); err != nil {
+			return []CommandError{{Path: pathLabel(s.Workdir, dir), Message: err.Error()}}
+		}
+	}
+	return nil
+}
+
+// An override can require the same missing path as a file and a directory,
+// or assign one file to two resources. Each individual plan would succeed.
+func (s Service) checkInitPaths(writes []plannedWrite) []CommandError {
+	files := make(map[string]bool, len(writes))
+	for _, write := range writes {
+		if files[write.path] {
+			return []CommandError{{Path: pathLabel(s.Workdir, write.path), Message: "multiple resources target the same file"}}
+		}
+		files[write.path] = true
+	}
+	for _, write := range writes {
+		for dir := filepath.Dir(write.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if files[dir] {
+				return []CommandError{{Path: pathLabel(s.Workdir, dir), Message: "target is required as both a file and a directory"}}
+			}
+		}
+	}
+	return nil
 }
 
 // Missing directories can be created, but not through a dangling link.
@@ -614,23 +650,36 @@ func (s Service) planSkillsUninstall(targetDir string) ([]plannedWrite, []Comman
 	return writes, nil
 }
 
-func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError) {
-	configPath := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
-	info, statErr := os.Stat(configPath)
-	if statErr != nil && !os.IsNotExist(statErr) {
-		return nil, nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: fmt.Sprintf("inspect repo config target: %v", statErr),
+func (s Service) loadRepoConfigTarget() (repoconfig.LoadResult, []CommandError) {
+	path := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
+	// Distinguish a missing config from a broken link to one.
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		err = checkTargetDir(filepath.Dir(path))
+	} else if err == nil && info.Mode()&os.ModeSymlink != 0 {
+		info, err = os.Stat(path)
+	}
+	if err != nil {
+		return repoconfig.LoadResult{}, []CommandError{{
+			Path:    pathLabel(s.Workdir, path),
+			Message: fmt.Sprintf("inspect repo config target: %v", err),
 		}}
 	}
-	if statErr == nil && info.IsDir() {
-		return nil, nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: "repo config target is a directory",
-		}}
+	if info != nil && !info.Mode().IsRegular() {
+		message := "repo config target is not a regular file"
+		if info.IsDir() {
+			message = "repo config target is a directory"
+		}
+		return repoconfig.LoadResult{}, []CommandError{{Path: pathLabel(s.Workdir, path), Message: message}}
 	}
+	return repoconfig.Load(s.Workdir), nil
+}
 
-	result := repoconfig.Load(s.Workdir)
+func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError) {
+	result, errs := s.loadRepoConfigTarget()
+	if len(errs) > 0 {
+		return nil, nil, errs
+	}
 	if result.Exists {
 		return []plannedWrite{{
 			path:    result.Path,
@@ -647,22 +696,10 @@ func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError)
 }
 
 func (s Service) planRepoConfigRefresh() ([]plannedWrite, []CommandError) {
-	configPath := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
-	info, statErr := os.Stat(configPath)
-	if statErr != nil && !os.IsNotExist(statErr) {
-		return nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: fmt.Sprintf("inspect repo config target: %v", statErr),
-		}}
+	result, errs := s.loadRepoConfigTarget()
+	if len(errs) > 0 {
+		return nil, errs
 	}
-	if statErr == nil && info.IsDir() {
-		return nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: "repo config target is a directory",
-		}}
-	}
-
-	result := repoconfig.Load(s.Workdir)
 	if result.Exists && !result.Valid {
 		return nil, []CommandError{{
 			Path:    pathLabel(s.Workdir, result.Path),

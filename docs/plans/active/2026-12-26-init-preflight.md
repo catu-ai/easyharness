@@ -37,11 +37,11 @@ with an empty action list.
 
 ## Acceptance Criteria
 
-- [ ] Init and matching standalone previews and applies reject dangling
+- [x] Init and matching standalone previews and applies reject dangling
       target directories or blocked ancestors without changing any files.
       Init also rejects direct file and directory conflicts between its
       planned targets. Failures identify the problem with no actions.
-- [ ] Missing directories and a linked shared skills root still work.
+- [x] Missing directories and a linked shared skills root still work.
       Preview leaves files alone, apply preserves the link and unrelated
       content, and a second init needs no changes.
 - [ ] If a write fails after planning, the result reports failure, names
@@ -61,7 +61,7 @@ with an empty action list.
 
 ### Step 1: Share target checks before planning writes
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Aggregate and individual commands catch blocked destinations before writing and accept valid links.
 - Covers: Criteria 1 and 2
 - Check: Compare previews and applies on broken, shared and missing targets, including overrides and config.
