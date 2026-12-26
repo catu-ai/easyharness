@@ -2261,15 +2261,6 @@ func fakeStatusRemoteCommandsWithPRState(prStateJSON string, draft bool, mergeSt
 	}
 }
 
-func mustJSONBytes(t *testing.T, value any) []byte {
-	t.Helper()
-	data, err := json.Marshal(value)
-	if err != nil {
-		t.Fatalf("marshal json: %v", err)
-	}
-	return data
-}
-
 func initCommittedGitCandidate(t *testing.T, root string) string {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".local/\n"), 0o644); err != nil {
@@ -2306,10 +2297,11 @@ func completePassingFinalizeReview(t *testing.T, root string) {
 	if !start.OK {
 		t.Fatalf("start finalize review: %#v", start)
 	}
-	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", mustJSONBytes(t, review.SubmissionInput{
-		Summary:  "The complete candidate is ready for archive.",
-		Findings: nil,
-	}))
+	path := start.Artifacts.Reviewer.SubmissionPath
+	if err := os.WriteFile(path, []byte(`{"summary":"The complete candidate is ready for archive."}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", path)
 	if !submit.OK || submit.Review == nil || submit.Review.Decision != "pass" {
 		t.Fatalf("submit finalize review: %#v", submit)
 	}

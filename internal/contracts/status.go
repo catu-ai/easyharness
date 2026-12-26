@@ -284,8 +284,8 @@ type StatusArtifacts struct {
 	// flight.
 	ReviewRoundID string `json:"review_round_id,omitempty"`
 
-	// ReviewSubmissionPath is the integrated reviewer's owned submission path
-	// when finalize review is in flight.
+	// ReviewSubmissionPath is the absolute submission path of the active
+	// reviewer while finalize review is in flight.
 	ReviewSubmissionPath string `json:"review_submission_path,omitempty"`
 
 	// LastLandedAt is the timestamp of the most recent landed plan.

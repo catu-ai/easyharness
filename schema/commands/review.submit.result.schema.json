@@ -234,7 +234,7 @@
         },
         "submission_path": {
           "type": "string",
-          "description": "SubmissionPath is the path to the created submission artifact."
+          "description": "SubmissionPath is the absolute path of the completed reviewer submission."
         }
       },
       "additionalProperties": false,

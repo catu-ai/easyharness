@@ -6,10 +6,11 @@ round, paths and repair context. Include a concise account of the original
 request and corrections, the change and relevant evidence. Preserve distinctions
 the plan may have lost. Keep private chat out of public artifacts.
 
-The reviewer uses `harness-reviewer` and owns `harness review submit`. Only
-its successful submission counts. Advisors report to the reviewer. Check
-`harness status` afterward. If an unfinished round cannot complete, use
-`harness review abort --round <id>` before starting a replacement.
+The reviewer uses `harness-reviewer` and owns submission. Advisors report
+to the reviewer. Verify the decision with `harness status` in the original
+`project_root`. If pending, check the worktree and have the reviewer retry
+the original command there. Use `harness review abort --round <id>` only
+when the round cannot complete.
 
 Repair blocking findings, test and commit. Repeat `harness review start` for
 the inferred linked delta. Use `--full` when scope, design or risk invalidates

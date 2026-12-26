@@ -465,7 +465,7 @@ version: 1
 		"-# local note",
 		"+    active: workflow/plans/open",
 		"+    archived: workflow/plans/done",
-		"+  local_runtime: tmp/harness-runtime",
+		"\n   local_runtime: tmp/harness-runtime\n",
 	} {
 		support.RequireContains(t, result.Stdout, want)
 	}

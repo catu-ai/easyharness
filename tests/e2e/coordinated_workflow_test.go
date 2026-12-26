@@ -13,7 +13,8 @@ func TestCoordinatedWorkflowWithBuiltBinary(t *testing.T) {
 	workspace := support.NewWorkspace(t)
 	rootRelPath := "docs/plans/active/2026-07-28-coordinated-workflow.md"
 	rootPath := workspace.Path(rootRelPath)
-	subplansRelDir := "docs/plans/active/supplements/2026-07-28-coordinated-workflow/subplans"
+	activeSupplements := "docs/plans/active/supplements/2026-07-28-coordinated-workflow"
+	subplansRelDir := activeSupplements + "/subplans"
 	apiRelPath := subplansRelDir + "/api.md"
 	integrationRelPath := subplansRelDir + "/integration.md"
 
@@ -61,7 +62,7 @@ func TestCoordinatedWorkflowWithBuiltBinary(t *testing.T) {
 	execute := support.Run(t, workspace.Root, "execute", "start")
 	support.RequireSuccess(t, execute)
 	support.RequireNoStderr(t, execute)
-	executePayload := support.RequireJSONResult[executeStartResult](t, execute)
+	executePayload := requireLifecycleResult(t, execute)
 	if executePayload.State.CurrentNode != "execution/coordinate" {
 		t.Fatalf("execute node = %q, want execution/coordinate", executePayload.State.CurrentNode)
 	}
@@ -110,10 +111,12 @@ func TestCoordinatedWorkflowWithBuiltBinary(t *testing.T) {
 	support.RequireNoStderr(t, archive)
 	archivePayload := requireLifecycleResult(t, archive)
 	archivedRootRelPath := "docs/plans/archived/2026-07-28-coordinated-workflow.md"
-	if archivePayload.Artifacts.ToPlanPath != archivedRootRelPath {
-		t.Fatalf("unexpected archived root: %#v", archivePayload.Artifacts)
+	archivedSupplements := "docs/plans/archived/supplements/2026-07-28-coordinated-workflow"
+	if archivePayload.Artifacts.FromPlanPath != rootRelPath || archivePayload.Artifacts.ToPlanPath != archivedRootRelPath ||
+		archivePayload.Artifacts.FromSupplementsPath != activeSupplements || archivePayload.Artifacts.ToSupplementsPath != archivedSupplements {
+		t.Fatalf("unexpected archive paths: %#v", archivePayload.Artifacts)
 	}
-	archivedSubplansDir := workspace.Path("docs/plans/archived/supplements/2026-07-28-coordinated-workflow/subplans")
+	archivedSubplansDir := workspace.Path(archivedSupplements + "/subplans")
 	support.RequireFileExists(t, filepath.Join(archivedSubplansDir, "api.md"))
 	support.RequireFileExists(t, filepath.Join(archivedSubplansDir, "integration.md"))
 	if _, err := os.Stat(workspace.Path(subplansRelDir)); !os.IsNotExist(err) {
@@ -124,6 +127,10 @@ func TestCoordinatedWorkflowWithBuiltBinary(t *testing.T) {
 	support.RequireSuccess(t, reopen)
 	support.RequireNoStderr(t, reopen)
 	reopenPayload := requireLifecycleResult(t, reopen)
+	if reopenPayload.Artifacts.FromPlanPath != archivedRootRelPath || reopenPayload.Artifacts.ToPlanPath != rootRelPath ||
+		reopenPayload.Artifacts.FromSupplementsPath != archivedSupplements || reopenPayload.Artifacts.ToSupplementsPath != activeSupplements {
+		t.Fatalf("unexpected reopen paths: %#v", reopenPayload.Artifacts)
+	}
 	if reopenPayload.State.CurrentNode != "execution/coordinate" {
 		t.Fatalf("coordinated reopen node = %q, want execution/coordinate", reopenPayload.State.CurrentNode)
 	}

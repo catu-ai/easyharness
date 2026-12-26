@@ -23,6 +23,10 @@ func TestSubmitRollsBackSubmissionAndDecisionWhenStateSaveFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	path := start.Artifacts.Reviewer.SubmissionPath
+	if err := os.WriteFile(path, []byte(`{"summary":"Looks good."}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	before := map[string][]byte{}
 	for _, path := range []string{manifest.LedgerPath, manifest.Assignments[0].SubmissionPath} {
 		before[path], err = os.ReadFile(path)
@@ -34,7 +38,7 @@ func TestSubmitRollsBackSubmissionAndDecisionWhenStateSaveFails(t *testing.T) {
 	originalSaveState := saveState
 	saveState = func(string, string, *runstate.State) (string, error) { return "", errors.New("boom") }
 	t.Cleanup(func() { saveState = originalSaveState })
-	result := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", []byte(`{"summary":"Looks good."}`))
+	result := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", path)
 	if result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "state" {
 		t.Fatalf("expected state write failure: %#v", result)
 	}

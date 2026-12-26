@@ -55,6 +55,10 @@ expected GitHub Release and Homebrew artifacts after merge. Maintainers also
 decide whether the release promise is complete enough, whether known blockers
 remain, and whether a post-publication repair is needed.
 
+Open a ready release PR after independent review and archive. If you need
+an early PR for context or checks, keep it in draft until then. Verify CI
+and sync for the reviewed candidate before merge.
+
 ## Release Checklist
 
 1. Decide the next release version, such as `0.0.0`, and update the

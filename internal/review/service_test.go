@@ -86,10 +86,10 @@ func TestSubmitCompletesReviewAndUpdatesCoverageWithoutAggregateAction(t *testin
 		t.Fatalf("start failed: %#v", start)
 	}
 
-	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{
+	submit := submitReview(t, svc, start, "reviewer-integrated", review.SubmissionInput{
 		Summary:  "Candidate satisfies the complete rubric.",
 		Findings: []review.Finding{{Area: "docs-consistency", Severity: "minor", Title: "Small wording improvement", Details: "This does not block the candidate."}},
-	}))
+	})
 	if !submit.OK || submit.Review == nil || submit.Review.Decision != "pass" {
 		t.Fatalf("submit did not complete the review: %#v", submit)
 	}
@@ -132,7 +132,7 @@ func TestGeneratedSubmissionSkeletonIsValidSubmitInput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", edited)
+	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", submissionPath)
 	if !submit.OK || submit.Review == nil || submit.Review.Decision != "pass" {
 		t.Fatalf("edited generated skeleton did not submit: %#v", submit)
 	}
@@ -149,13 +149,49 @@ func TestGeneratedSubmissionSkeletonIsValidSubmitInput(t *testing.T) {
 	}
 }
 
+func TestSubmitRejectsRedirectedReviewFiles(t *testing.T) {
+	root, stem := writeExecutingPlan(t, true)
+	svc := review.Service{Workdir: root}
+	start := svc.Start(review.StartOptions{})
+	if !start.OK {
+		t.Fatalf("start failed: %#v", start)
+	}
+	round := start.Artifacts.RoundID
+	path := start.Artifacts.Reviewer.SubmissionPath
+	foreign := filepath.Join(t.TempDir(), "submission.json")
+	input := []byte(`{"summary":"Another worktree."}`)
+	if err := os.WriteFile(foreign, input, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(foreign, path); err != nil {
+		t.Fatal(err)
+	}
+	if result := svc.Submit(round, "reviewer", path); result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "input" {
+		t.Fatalf("expected rejection of external submission symlink: %#v", result)
+	}
+	manifest := readManifest(t, root, stem, round)
+	manifest.Assignments[0].SubmissionPath = foreign
+	if err := os.WriteFile(roundFile(root, stem, round, "manifest.json"), jsonBytes(t, manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if result := svc.Submit(round, "reviewer", foreign); result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "input" {
+		t.Fatalf("expected rejection of foreign manifest assignment: %#v", result)
+	}
+	if got, err := os.ReadFile(foreign); err != nil || !bytes.Equal(got, input) {
+		t.Fatalf("foreign file changed: %s, %v", got, err)
+	}
+}
+
 func TestSubmitRejectsCompletedRoundWithoutChangingArtifacts(t *testing.T) {
 	root, stem := writeExecutingPlan(t, true)
 	svc := review.Service{Workdir: root, Now: fixedNow}
 	start := svc.Start(review.StartOptions{})
-	first := svc.Submit(start.Artifacts.RoundID, "reviewer-first", jsonBytes(t, review.SubmissionInput{
+	first := submitReview(t, svc, start, "reviewer-first", review.SubmissionInput{
 		Summary: "The candidate passes.",
-	}))
+	})
 	if !first.OK || first.Review == nil || first.Review.Decision != "pass" {
 		t.Fatalf("first submit failed: %#v", first)
 	}
@@ -176,10 +212,7 @@ func TestSubmitRejectsCompletedRoundWithoutChangingArtifacts(t *testing.T) {
 		}
 	}
 
-	repeated := svc.Submit(start.Artifacts.RoundID, "reviewer-second", jsonBytes(t, review.SubmissionInput{
-		Summary:  "Attempt to replace the completed decision.",
-		Findings: []review.Finding{{Area: "correctness", Severity: "important", Title: "Replacement finding", Details: "Must not be recorded."}},
-	}))
+	repeated := svc.Submit(start.Artifacts.RoundID, "reviewer-second", start.Artifacts.Reviewer.SubmissionPath)
 	if repeated.OK || repeated.Summary != "Review round is already complete." || len(repeated.Errors) != 1 || repeated.Errors[0].Path != "round" || !strings.Contains(repeated.Errors[0].Message, "complete and immutable") {
 		t.Fatalf("expected immutable completed-round rejection: %#v", repeated)
 	}
@@ -202,35 +235,36 @@ func TestConcurrentSubmitAllowsExactlyOneDecision(t *testing.T) {
 		t.Fatalf("start failed: %#v", start)
 	}
 
-	inputs := [][]byte{
-		jsonBytes(t, review.SubmissionInput{Summary: "Passing concurrent decision."}),
-		jsonBytes(t, review.SubmissionInput{
-			Summary:  "Blocking concurrent decision.",
-			Findings: []review.Finding{{Area: "correctness", Severity: "important", Title: "Concurrent finding", Details: "Only valid if this submit wins."}},
-		}),
+	path := start.Artifacts.Reviewer.SubmissionPath
+	if err := os.WriteFile(path, []byte(`{"summary":"Passing concurrent decision."}`), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	results := make([]review.SubmitResult, len(inputs))
+	reviewers := []string{"reviewer-a", "reviewer-b"}
+	results := make([]review.SubmitResult, len(reviewers))
 	ready := make(chan struct{})
 	var workers sync.WaitGroup
-	for i := range inputs {
+	for i := range results {
 		workers.Add(1)
 		go func(i int) {
 			defer workers.Done()
 			<-ready
-			results[i] = svc.Submit(start.Artifacts.RoundID, "reviewer-concurrent-"+string(rune('a'+i)), inputs[i])
+			results[i] = svc.Submit(start.Artifacts.RoundID, reviewers[i], path)
 		}(i)
 	}
 	close(ready)
 	workers.Wait()
 
-	successes := 0
-	for _, result := range results {
+	winner := ""
+	for i, result := range results {
 		if result.OK {
-			successes++
+			if winner != "" {
+				t.Fatalf("expected exactly one successful concurrent decision, got %#v", results)
+			}
+			winner = reviewers[i]
 		}
 	}
-	if successes != 1 {
-		t.Fatalf("expected exactly one successful concurrent decision, got %#v", results)
+	if winner == "" {
+		t.Fatalf("neither concurrent submit succeeded: %#v", results)
 	}
 	state, _, err := runstate.LoadState(root, stem)
 	if err != nil || state == nil || state.ActiveReviewRound == nil || !state.ActiveReviewRound.Aggregated {
@@ -245,14 +279,8 @@ func TestConcurrentSubmitAllowsExactlyOneDecision(t *testing.T) {
 	if err := json.Unmarshal(data, &stored); err != nil {
 		t.Fatal(err)
 	}
-	if stored.Summary == "Passing concurrent decision." && state.ActiveReviewRound.Decision != "pass" {
-		t.Fatalf("stored passing submission and decision disagree: submission=%#v state=%#v", stored, state.ActiveReviewRound)
-	}
-	if stored.Summary == "Blocking concurrent decision." && state.ActiveReviewRound.Decision != "changes_requested" {
-		t.Fatalf("stored blocking submission and decision disagree: submission=%#v state=%#v", stored, state.ActiveReviewRound)
-	}
-	if stored.Summary != "Passing concurrent decision." && stored.Summary != "Blocking concurrent decision." {
-		t.Fatalf("stored submission came from neither concurrent request: %#v", stored)
+	if stored.By != winner || stored.Summary != "Passing concurrent decision." || state.ActiveReviewRound.Decision != "pass" {
+		t.Fatalf("stored submission and winning decision disagree: submission=%#v winner=%q state=%#v", stored, winner, state)
 	}
 }
 
@@ -262,7 +290,7 @@ func TestSubmitRejectsMovedHeadAndLeavesRoundPending(t *testing.T) {
 	start := svc.Start(review.StartOptions{})
 	appendCommit(t, root, "candidate moved")
 
-	submit := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{Summary: "Stale result."}))
+	submit := submitReview(t, svc, start, "reviewer-integrated", review.SubmissionInput{Summary: "Stale result."})
 	if submit.OK || len(submit.Errors) == 0 || submit.Errors[0].Path != "review.reviewed_head_sha" {
 		t.Fatalf("expected reviewed-head rejection: %#v", submit)
 	}
@@ -276,7 +304,7 @@ func TestAbortUnfinishedRoundPreservesCoverageAndAllowsReplacement(t *testing.T)
 	root, stem := writeExecutingPlan(t, true)
 	svc := review.Service{Workdir: root, Now: fixedNow}
 	full := svc.Start(review.StartOptions{})
-	if result := svc.Submit(full.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{Summary: "Pass."})); !result.OK {
+	if result := submitReview(t, svc, full, "reviewer-integrated", review.SubmissionInput{Summary: "Pass."}); !result.OK {
 		t.Fatalf("complete full review: %#v", result)
 	}
 	appendCommit(t, root, "follow-up candidate")
@@ -335,7 +363,7 @@ func TestAbortRejectsNonActiveMismatchedAndCompletedRounds(t *testing.T) {
 	if stateBefore == nil || stateBefore.ActiveReviewRound == nil || stateBefore.ActiveReviewRound.RoundID != active.Artifacts.RoundID {
 		t.Fatalf("mismatched abort changed active state: %#v", stateBefore)
 	}
-	if result := svc.Submit(active.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{Summary: "Pass."})); !result.OK {
+	if result := submitReview(t, svc, active, "reviewer-integrated", review.SubmissionInput{Summary: "Pass."}); !result.OK {
 		t.Fatalf("complete review: %#v", result)
 	}
 	if result := svc.Abort(active.Artifacts.RoundID); result.OK || result.Summary != "Completed review rounds are immutable." {
@@ -351,10 +379,10 @@ func TestExistingCoverageInfersLinkedDeltaAndResolvesFinding(t *testing.T) {
 	root, stem := writeExecutingPlan(t, true)
 	svc := review.Service{Workdir: root, Now: fixedNow}
 	full := svc.Start(review.StartOptions{})
-	blocked := svc.Submit(full.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{
+	blocked := submitReview(t, svc, full, "reviewer-integrated", review.SubmissionInput{
 		Summary:  "One repair is required.",
 		Findings: []review.Finding{{Area: "correctness", Severity: "important", Title: "Repair required", Details: "The candidate misses an invariant."}},
-	}))
+	})
 	if !blocked.OK || blocked.Review == nil || blocked.Review.Decision != "changes_requested" || len(blocked.Review.UnresolvedFindingIDs) != 1 {
 		t.Fatalf("expected blocking full decision: %#v", blocked)
 	}
@@ -368,10 +396,10 @@ func TestExistingCoverageInfersLinkedDeltaAndResolvesFinding(t *testing.T) {
 	if manifest.AnchorSHA != full.Artifacts.ReviewedHeadSHA || manifest.Repair == nil || manifest.Repair.RoundID != full.Artifacts.RoundID || len(manifest.Repair.FindingIDs) != 1 {
 		t.Fatalf("unexpected inferred repair link: %#v", manifest)
 	}
-	passed := svc.Submit(delta.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{
+	passed := submitReview(t, svc, delta, "reviewer-integrated", review.SubmissionInput{
 		Summary:     "The bounded repair resolves the invariant.",
 		Resolutions: []review.FindingResolution{{FindingID: blocked.Review.UnresolvedFindingIDs[0], Status: "resolved", Details: "The invariant is now enforced."}},
-	}))
+	})
 	if !passed.OK || passed.Review == nil || passed.Review.Decision != "pass" {
 		t.Fatalf("expected clean linked delta: %#v", passed)
 	}
@@ -385,7 +413,7 @@ func TestForceFullResetsExistingCoverage(t *testing.T) {
 	root, stem := writeExecutingPlan(t, true)
 	svc := review.Service{Workdir: root, Now: fixedNow}
 	first := svc.Start(review.StartOptions{})
-	if result := svc.Submit(first.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{Summary: "Pass."})); !result.OK {
+	if result := submitReview(t, svc, first, "reviewer-integrated", review.SubmissionInput{Summary: "Pass."}); !result.OK {
 		t.Fatalf("first submit failed: %#v", result)
 	}
 	appendCommit(t, root, "broad redesign")
@@ -407,7 +435,7 @@ func TestStartFallsBackToFullAfterRebaseRewritesReviewedAncestry(t *testing.T) {
 	if !full.OK {
 		t.Fatalf("start full review: %#v", full)
 	}
-	if result := svc.Submit(full.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{Summary: "Pass."})); !result.OK {
+	if result := submitReview(t, svc, full, "reviewer-integrated", review.SubmissionInput{Summary: "Pass."}); !result.OK {
 		t.Fatalf("submit full review: %#v", result)
 	}
 
@@ -441,10 +469,10 @@ func TestStartDoesNotSilentlyResetUnresolvedFindingsAfterRewrittenAncestry(t *te
 	appendCommit(t, root, "candidate under review")
 	svc := review.Service{Workdir: root, Now: fixedNow}
 	full := svc.Start(review.StartOptions{})
-	blocked := svc.Submit(full.Artifacts.RoundID, "reviewer-integrated", jsonBytes(t, review.SubmissionInput{
+	blocked := submitReview(t, svc, full, "reviewer-integrated", review.SubmissionInput{
 		Summary:  "One repair is required.",
 		Findings: []review.Finding{{Area: "correctness", Severity: "important", Title: "Repair required", Details: "The candidate misses an invariant."}},
-	}))
+	})
 	if !blocked.OK || blocked.Review == nil || len(blocked.Review.UnresolvedFindingIDs) != 1 {
 		t.Fatalf("expected unresolved finding: %#v", blocked)
 	}
@@ -476,6 +504,18 @@ func TestStartDoesNotSilentlyResetUnresolvedFindingsAfterRewrittenAncestry(t *te
 	if !explicit.OK || !strings.HasSuffix(explicit.Artifacts.RoundID, "-full") {
 		t.Fatalf("expected explicit whole-candidate replacement to remain available: %#v", explicit)
 	}
+}
+
+func submitReview(t *testing.T, svc review.Service, start review.StartResult, by string, input review.SubmissionInput) review.SubmitResult {
+	t.Helper()
+	if !start.OK {
+		t.Fatalf("start failed: %#v", start)
+	}
+	path := start.Artifacts.Reviewer.SubmissionPath
+	if err := os.WriteFile(path, jsonBytes(t, input), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return svc.Submit(start.Artifacts.RoundID, by, path)
 }
 
 func writeExecutingPlan(t *testing.T, done bool) (string, string) {

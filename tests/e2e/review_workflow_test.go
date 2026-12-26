@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestReviewWorkflowWithBuiltBinary(t *testing.T) {
 	if manifest.Kind != "full" || manifest.ReviewedHeadSHA != full.Artifacts.ReviewedHeadSHA || manifest.ReviewFocus == "" {
 		t.Fatalf("unexpected full review manifest: %#v", manifest)
 	}
-	generatedSubmissionPath := resolveRepoPath(workspace.Root, full.Artifacts.Reviewer.SubmissionPath)
+	generatedSubmissionPath := full.Artifacts.Reviewer.SubmissionPath
 	generatedSubmission := support.ReadJSONFile[map[string]any](t, generatedSubmissionPath)
 	generatedSubmission["summary"] = "One candidate defect remains."
 	generatedSubmission["findings"] = []map[string]any{{
@@ -72,13 +73,78 @@ func TestReviewWorkflowWithBuiltBinary(t *testing.T) {
 		t.Fatalf("expected outstanding finding details in the delta handoff, got %#v", findings)
 	}
 
-	passing := submitReview(t, workspace, delta.Artifacts.RoundID, "integrated-reviewer", "The narrow repair closes the finding.", nil, []map[string]any{{
+	passing := submitReview(t, workspace, delta, "integrated-reviewer", "The narrow repair closes the finding.", nil, []map[string]any{{
 		"finding_id": findings[0].FindingID, "status": "resolved", "details": "The committed repair removes the defect.",
 	}})
 	if passing.Review.Decision != "pass" || len(passing.Review.UnresolvedFindingIDs) != 0 {
 		t.Fatalf("expected linked repair submission to complete coverage, got %#v", passing)
 	}
 	assertNode(t, runStatus(t, workspace.Root), "execution/finalize/archive")
+}
+
+func TestReviewHandoffRejectsMatchingRoundInAnotherWorktree(t *testing.T) {
+	other, _, stem := prepareFinalizeReviewFixture(t)
+	otherRound := startReviewRound(t, other, false)
+	root := filepath.Join(t.TempDir(), "reviewer's worktree")
+	runReviewGit(t, other.Root, "worktree", "add", "--detach", root, "HEAD")
+	support.RequireSuccess(t, support.Run(t, root, "execute", "start"))
+	assigned := startReviewRound(t, &support.Workspace{Root: root}, false)
+	if assigned.Artifacts.RoundID != otherRound.Artifacts.RoundID || assigned.Artifacts.ReviewedHeadSHA != otherRound.Artifacts.ReviewedHeadSHA {
+		t.Fatal("fixture must have matching round IDs and commits")
+	}
+
+	path := assigned.Artifacts.Reviewer.SubmissionPath
+	support.WriteFixtureFile(t, path, `{"summary":"Ready for archive."}`, 0o644)
+	status := runStatus(t, root)
+	if status.Artifacts.ReviewSubmissionPath != path || len(status.NextAction) == 0 || status.NextAction[0].Command == nil {
+		t.Fatalf("missing handoff in status: %#v", status)
+	}
+	command := *status.NextAction[0].Command
+	support.RequireContains(t, assigned.Artifacts.Reviewer.Instructions, command)
+	submit := func(dir string) (string, error) {
+		cmd := exec.Command("sh", "-c", command)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(support.BuildBinary(t))+string(os.PathListSeparator)+os.Getenv("PATH"))
+		output, err := cmd.CombinedOutput()
+		return string(output), err
+	}
+
+	// Both the edited input and the untouched local skeleton must survive.
+	snapshot := map[string]string{}
+	for _, round := range []reviewStartResult{assigned, otherRound} {
+		dir := round.Artifacts.ProjectRoot
+		for _, file := range []string{round.Artifacts.Reviewer.SubmissionPath, reviewRoundArtifactPath(dir, stem, round.Artifacts.RoundID, "ledger.json")} {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot[file] = string(data)
+		}
+	}
+	output, err := submit(other.Root)
+	if err == nil {
+		t.Fatalf("accepted a misplaced submission: %s", output)
+	}
+	support.RequireContains(t, output, "worktree")
+	support.RequireContains(t, output, "project_root")
+	for file, before := range snapshot {
+		if data, err := os.ReadFile(file); err != nil || string(data) != before {
+			t.Fatalf("misplaced submission altered %s: %v", file, err)
+		}
+	}
+	for _, dir := range []string{root, other.Root} {
+		if runStatus(t, dir).Facts.ReviewStatus != "in_progress" {
+			t.Fatalf("review no longer pending in %s", dir)
+		}
+		support.RequireFileMissing(t, reviewRoundArtifactPath(dir, stem, assigned.Artifacts.RoundID, "aggregate.json"))
+	}
+	if output, err := submit(root); err != nil {
+		t.Fatalf("unchanged retry in assigned worktree failed: %v %s", err, output)
+	}
+	assertNode(t, runStatus(t, root), "execution/finalize/archive")
+	if runStatus(t, other.Root).Facts.ReviewStatus != "in_progress" {
+		t.Fatal("retry affected the other worktree")
+	}
 }
 
 func TestReviewFullResetAndCandidateBoundaryWithBuiltBinary(t *testing.T) {
@@ -90,7 +156,7 @@ func TestReviewFullResetAndCandidateBoundaryWithBuiltBinary(t *testing.T) {
 	os.Remove(workspace.Path("candidate/dirty.txt"))
 
 	full := startReviewRound(t, workspace, false)
-	blocked := submitReview(t, workspace, full.Artifacts.RoundID, "integrated-reviewer", "Broad design work remains.", []map[string]any{{
+	blocked := submitReview(t, workspace, full, "integrated-reviewer", "Broad design work remains.", []map[string]any{{
 		"area": "candidate-design", "severity": "blocker", "title": "Reset the design", "details": "The repair changes the candidate design broadly.",
 	}}, nil)
 	if blocked.Review.Decision != "changes_requested" {
@@ -105,9 +171,10 @@ func TestReviewFullResetAndCandidateBoundaryWithBuiltBinary(t *testing.T) {
 
 	workspace.WriteFile(t, "candidate/moved-after-review.txt", []byte("changed\n"))
 	workspace.CommitAll(t, "move candidate after review start")
-	changed := support.Run(t, workspace.Root, "review", "submit", "--round", reset.Artifacts.RoundID, "--by", "integrated-reviewer", "--input", workspace.WriteJSON(t, "tmp/changed-head-submission.json", map[string]any{
-		"summary": "This stale judgment must not persist.", "findings": []map[string]any{},
-	}))
+	path := reset.Artifacts.Reviewer.SubmissionPath
+	support.WriteFixtureFile(t, path, `{"summary":"This stale judgment must not persist.","findings":[]}`, 0o644)
+	changed := support.Run(t, workspace.Root, "review", "submit", "--round", reset.Artifacts.RoundID, "--by", "integrated-reviewer", "--input", path)
+	support.RequireContains(t, changed.Stdout, "review.reviewed_head_sha")
 	support.RequireExitCode(t, changed, 1)
 }
 
@@ -118,7 +185,7 @@ func TestReviewRewrittenAncestryFallsBackToFullWithBuiltBinary(t *testing.T) {
 	workspace.CommitAll(t, "candidate under review")
 
 	full := startReviewRound(t, workspace, false)
-	passing := submitReview(t, workspace, full.Artifacts.RoundID, "integrated-reviewer", "The candidate passes.", nil, nil)
+	passing := submitReview(t, workspace, full, "integrated-reviewer", "The candidate passes.", nil, nil)
 	if passing.Review.Decision != "pass" {
 		t.Fatalf("expected initial full review to pass, got %#v", passing)
 	}
@@ -152,22 +219,19 @@ func TestReviewAbortRecoveryWithBuiltBinary(t *testing.T) {
 	abortCommand := support.Run(t, workspace.Root, "review", "abort", "--round", active.Artifacts.RoundID)
 	support.RequireSuccess(t, abortCommand)
 	support.RequireNoStderr(t, abortCommand)
-	var aborted struct {
-		OK        bool   `json:"ok"`
-		Command   string `json:"command"`
-		Artifacts struct {
-			RoundID string `json:"round_id"`
-		} `json:"artifacts"`
-	}
-	aborted = support.RequireJSONResult[struct {
-		OK        bool   `json:"ok"`
-		Command   string `json:"command"`
-		Artifacts struct {
-			RoundID string `json:"round_id"`
-		} `json:"artifacts"`
+	aborted := support.RequireJSONResult[struct {
+		OK        bool              `json:"ok"`
+		Command   string            `json:"command"`
+		Artifacts map[string]string `json:"artifacts"`
 	}](t, abortCommand)
-	if !aborted.OK || aborted.Command != "review abort" || aborted.Artifacts.RoundID != active.Artifacts.RoundID {
+	if !aborted.OK || aborted.Command != "review abort" ||
+		aborted.Artifacts["round_id"] != active.Artifacts.RoundID ||
+		aborted.Artifacts["project_root"] != active.Artifacts.ProjectRoot ||
+		aborted.Artifacts["plan_path"] != active.Artifacts.PlanPath {
 		t.Fatalf("unexpected abort result: %#v", aborted)
+	}
+	if _, present := aborted.Artifacts["ledger_path"]; present {
+		t.Fatalf("unexpected internal ledger path in abort artifacts: %#v", aborted.Artifacts)
 	}
 
 	ledger := support.ReadJSONFile[struct {

@@ -71,6 +71,7 @@ type plannedWrite struct {
 	path    string
 	kind    string
 	details string
+	before  []byte
 	content []byte
 	pruneTo string
 }
@@ -114,22 +115,6 @@ func (s Service) Init(opts Options) Result {
 	return s.successResultWithWarnings("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, writes, configWarnings)
 }
 
-func (s Service) InstallSkills(opts Options) Result {
-	return s.runSkillCommand("repo skills install", OperationInstall, opts)
-}
-
-func (s Service) UninstallSkills(opts Options) Result {
-	return s.runSkillCommand("repo skills uninstall", OperationUninstall, opts)
-}
-
-func (s Service) InstallInstructions(opts Options) Result {
-	return s.runInstructionsCommand("repo instructions install", OperationInstall, opts)
-}
-
-func (s Service) UninstallInstructions(opts Options) Result {
-	return s.runInstructionsCommand("repo instructions uninstall", OperationUninstall, opts)
-}
-
 func (s Service) InitConfig(opts Options) Result {
 	scope := ScopeRepo
 	agent := normalizeAgent(opts.Agent)
@@ -161,103 +146,85 @@ func (s Service) PlanConfigRefreshDiff() (string, []CommandError) {
 	if len(errs) > 0 {
 		return "", errs
 	}
-	if len(writes) == 0 || writes[0].kind == ActionNoop {
-		return "", nil
-	}
-	write := writes[0]
-	switch write.kind {
-	case ActionCreate:
-		return renderUnifiedFileDiff(pathLabel(s.Workdir, write.path), nil, false, write.content), nil
-	case ActionUpdate:
-		current, err := os.ReadFile(write.path)
-		if err != nil {
-			return "", []CommandError{{
-				Path:    pathLabel(s.Workdir, write.path),
-				Message: fmt.Sprintf("read repo config target: %v", err),
-			}}
-		}
-		return renderUnifiedFileDiff(pathLabel(s.Workdir, write.path), current, true, write.content), nil
-	default:
-		return "", nil
-	}
+	return s.renderDiff(writes)
 }
 
 func (s Service) RefreshConfigPreviewError(errs []CommandError) Result {
 	return s.errorResult("repo config refresh", ResourceConfig, OperationRefresh, ScopeRepo, defaultAgent, true, "Unable to refresh the repo config target.", errs)
 }
 
-func (s Service) runSkillCommand(command, operation string, opts Options) Result {
+// Manage runs an instructions or skills command. Diff previews return plain
+// text separately from the JSON action summary used for apply and dry runs.
+func (s Service) Manage(resource, operation string, opts Options, diff bool) (Result, string) {
+	command := "repo " + resource + " " + operation
 	scope := normalizeScope(opts.Scope)
 	if scope == "" {
 		scope = ScopeRepo
 	}
-	if !isValidScope(scope) {
-		return s.errorResult(command, ResourceSkills, operation, scope, normalizeAgent(opts.Agent), opts.DryRun, "Unsupported skills scope.", []CommandError{{
-			Path:    "scope",
-			Message: fmt.Sprintf("supported scopes are %q and %q", ScopeRepo, ScopeUser),
-		}})
-	}
 	agent := normalizeAgent(opts.Agent)
-	targetDir, err := s.resolveSkillsDir(agent, scope, opts.SkillsDir, "--dir")
-	if err != nil {
-		return s.errorResult(command, ResourceSkills, operation, scope, agent, opts.DryRun, "Unable to resolve the skills target.", []CommandError{{Path: "skills.dir", Message: err.Error()}})
-	}
-
-	var (
-		writes []plannedWrite
-		errs   []CommandError
-	)
-	if operation == OperationInstall {
-		writes, errs = s.planSkillsInstall(targetDir)
-	} else {
-		writes, errs = s.planSkillsUninstall(targetDir)
-	}
-	if len(errs) > 0 {
-		return s.errorResult(command, ResourceSkills, operation, scope, agent, opts.DryRun, "Unable to prepare the skills target.", errs)
-	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult(command, ResourceSkills, operation, scope, agent, opts.DryRun, "Unable to write the skills target.", []CommandError{*err})
-	}
-	return s.successResultWithWarnings(command, ResourceSkills, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope))
-}
-
-func (s Service) runInstructionsCommand(command, operation string, opts Options) Result {
-	scope := normalizeScope(opts.Scope)
-	if scope == "" {
-		scope = ScopeRepo
+	preview := opts.DryRun || diff
+	fail := func(summary string, errs ...CommandError) (Result, string) {
+		return s.errorResult(command, resource, operation, scope, agent, preview, summary, errs), ""
 	}
 	if !isValidScope(scope) {
-		return s.errorResult(command, ResourceInstructions, operation, scope, normalizeAgent(opts.Agent), opts.DryRun, "Unsupported instructions scope.", []CommandError{{
-			Path:    "scope",
-			Message: fmt.Sprintf("supported scopes are %q and %q", ScopeRepo, ScopeUser),
-		}})
+		return fail("Unsupported "+resource+" scope.", CommandError{
+			Path: "scope", Message: fmt.Sprintf("supported scopes are %q and %q", ScopeRepo, ScopeUser),
+		})
 	}
-	agent := normalizeAgent(opts.Agent)
-	targetFile, err := s.resolveInstructionsFile(agent, scope, opts.InstructionsFile, "--file")
-	if err != nil {
-		return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to resolve the instructions target.", []CommandError{{Path: "instructions.file", Message: err.Error()}})
+	if (resource != ResourceSkills && resource != ResourceInstructions) || (operation != OperationInstall && operation != OperationUninstall) {
+		return fail("Unsupported managed resource command.", CommandError{Path: "command", Message: command})
 	}
 
-	var (
-		writes []plannedWrite
-		errs   []CommandError
-	)
-	if operation == OperationInstall {
-		skillsDir, skillsErr := s.resolveSkillsDir(agent, scope, opts.SkillsDir, "--dir")
-		if skillsErr != nil {
-			return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to resolve the instructions target.", []CommandError{{Path: "skills.dir", Message: skillsErr.Error()}})
+	resolve := "Unable to resolve the " + resource + " target."
+	var targetFile, targetDir string
+	var err error
+	if resource == ResourceInstructions {
+		targetFile, err = s.resolveInstructionsFile(agent, scope, opts.InstructionsFile, "--file")
+		if err != nil {
+			return fail(resolve, CommandError{Path: "instructions.file", Message: err.Error()})
 		}
-		writes, errs = s.planInstructionsInstall(targetFile, skillsDir)
-	} else {
+	}
+	if resource == ResourceSkills || operation == OperationInstall {
+		targetDir, err = s.resolveSkillsDir(agent, scope, opts.SkillsDir, "--dir")
+		if err != nil {
+			return fail(resolve, CommandError{Path: "skills.dir", Message: err.Error()})
+		}
+	}
+
+	dir := targetDir
+	if resource == ResourceInstructions {
+		dir = filepath.Dir(targetFile)
+	}
+	if err := checkTargetDir(dir); err != nil {
+		return fail(resolve, CommandError{Path: pathLabel(s.Workdir, dir), Message: err.Error()})
+	}
+
+	var writes []plannedWrite
+	var errs []CommandError
+	switch {
+	case resource == ResourceSkills && operation == OperationInstall:
+		writes, errs = s.planSkillsInstall(targetDir)
+	case resource == ResourceSkills:
+		writes, errs = s.planSkillsUninstall(targetDir)
+	case operation == OperationInstall:
+		writes, errs = s.planInstructionsInstall(targetFile, targetDir)
+	default:
 		writes, errs = s.planInstructionsUninstall(targetFile)
 	}
 	if len(errs) > 0 {
-		return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to prepare the instructions target.", errs)
+		return fail("Unable to prepare the "+resource+" target.", errs...)
+	}
+	if diff {
+		text, errs := s.renderDiff(writes)
+		if len(errs) > 0 {
+			return fail("Unable to preview the "+resource+" target.", errs...)
+		}
+		return s.successResult(command, resource, operation, scope, agent, true, writes), text
 	}
 	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to write the instructions target.", []CommandError{*err})
+		return fail("Unable to write the "+resource+" target.", *err)
 	}
-	return s.successResultWithWarnings(command, ResourceInstructions, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope))
+	return s.successResultWithWarnings(command, resource, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope)), ""
 }
 
 func (s Service) resolveSkillsDir(agent, scope, override, flag string) (string, error) {
@@ -325,9 +292,42 @@ func (s Service) codexHome() (string, error) {
 	return filepath.Join(home, ".codex"), nil
 }
 
+// Missing directories can be created, but not through a dangling link.
+// Check the nearest existing ancestor without creating it.
+func checkTargetDir(dir string) error {
+	for {
+		_, err := os.Lstat(dir)
+		if !os.IsNotExist(err) || dir == filepath.Dir(dir) {
+			break
+		}
+		dir = filepath.Dir(dir)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is not a directory", dir)
+	}
+	return nil
+}
+
+// Managed file reads must not block on pipes or expose unrelated link targets.
+// A linked skills directory remains valid because we check the file itself.
+func readManagedFile(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", path)
+	}
+	return os.ReadFile(path)
+}
+
 func (s Service) planInstructionsInstall(targetFile, skillsDir string) ([]plannedWrite, []CommandError) {
 	skillsDisplay := pathLabel(s.Workdir, skillsDir)
-	data, err := os.ReadFile(targetFile)
+	data, err := readManagedFile(targetFile)
 	if err != nil {
 		if os.IsNotExist(err) {
 			content := defaultInstructionScaffold(targetFile, "\n") + renderManagedBlock("\n", skillsDisplay, s.versionTag())
@@ -392,12 +392,13 @@ func (s Service) planInstructionsInstall(targetFile, skillsDir string) ([]planne
 		path:    targetFile,
 		kind:    kind,
 		details: details,
+		before:  data,
 		content: []byte(next),
 	}}, nil
 }
 
 func (s Service) planInstructionsUninstall(targetFile string) ([]plannedWrite, []CommandError) {
-	data, err := os.ReadFile(targetFile)
+	data, err := readManagedFile(targetFile)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []plannedWrite{{
@@ -447,6 +448,7 @@ func (s Service) planInstructionsUninstall(targetFile string) ([]plannedWrite, [
 			path:    targetFile,
 			kind:    ActionDelete,
 			details: "Remove the instructions file because it only contained easyharness-managed bootstrap content.",
+			before:  data,
 			pruneTo: filepath.Dir(targetFile),
 		}}, nil
 	}
@@ -455,6 +457,7 @@ func (s Service) planInstructionsUninstall(targetFile string) ([]plannedWrite, [
 		path:    targetFile,
 		kind:    ActionUpdate,
 		details: "Remove the easyharness-managed bootstrap block while preserving user-owned instructions.",
+		before:  data,
 		content: []byte(remaining),
 	}}, nil
 }
@@ -533,7 +536,7 @@ func (s Service) planSkillsInstall(targetDir string) ([]plannedWrite, []CommandE
 		for rel, content := range files {
 			targetPath := filepath.Join(targetRoot, filepath.FromSlash(rel))
 			expectedPaths[targetPath] = struct{}{}
-			current, readErr := os.ReadFile(targetPath)
+			current, readErr := readManagedFile(targetPath)
 			if readErr != nil {
 				if os.IsNotExist(readErr) {
 					writes = append(writes, plannedWrite{
@@ -557,6 +560,7 @@ func (s Service) planSkillsInstall(targetDir string) ([]plannedWrite, []CommandE
 				path:    targetPath,
 				kind:    kind,
 				details: details,
+				before:  current,
 				content: []byte(content),
 			})
 		}
@@ -686,6 +690,7 @@ func (s Service) planRepoConfigRefresh() ([]plannedWrite, []CommandError) {
 			path:    result.Path,
 			kind:    ActionUpdate,
 			details: "Refresh the repo config to the current canonical config while preserving configured values.",
+			before:  current,
 			content: content,
 		}}, nil
 	}
@@ -942,55 +947,6 @@ func pathLabel(workdir, path string) string {
 	return filepath.Clean(path)
 }
 
-func renderUnifiedFileDiff(path string, oldContent []byte, oldExists bool, newContent []byte) string {
-	if oldExists && string(oldContent) == string(newContent) {
-		return ""
-	}
-	oldLines := splitDiffLines(string(oldContent))
-	newLines := splitDiffLines(string(newContent))
-	var b strings.Builder
-	if oldExists {
-		fmt.Fprintf(&b, "--- a/%s\n", path)
-	} else {
-		b.WriteString("--- /dev/null\n")
-	}
-	fmt.Fprintf(&b, "+++ b/%s\n", path)
-	fmt.Fprintf(&b, "@@ -%s +%s @@\n", unifiedRange(len(oldLines), oldExists), unifiedRange(len(newLines), true))
-	for _, line := range oldLines {
-		writeDiffLine(&b, '-', line)
-	}
-	for _, line := range newLines {
-		writeDiffLine(&b, '+', line)
-	}
-	return b.String()
-}
-
-func splitDiffLines(content string) []string {
-	if content == "" {
-		return nil
-	}
-	lines := strings.SplitAfter(content, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-	return lines
-}
-
-func unifiedRange(lineCount int, exists bool) string {
-	if !exists || lineCount == 0 {
-		return "0,0"
-	}
-	return fmt.Sprintf("1,%d", lineCount)
-}
-
-func writeDiffLine(b *strings.Builder, prefix byte, line string) {
-	b.WriteByte(prefix)
-	b.WriteString(line)
-	if !strings.HasSuffix(line, "\n") {
-		b.WriteByte('\n')
-	}
-}
-
 func repoConfigWarningsForWorkdir(workdir string, warnings []string) []string {
 	if len(warnings) == 0 {
 		return nil
@@ -1011,7 +967,7 @@ func (s Service) repoConfigWarnings(scope string) []string {
 }
 
 func walkFiles(root string) ([]string, error) {
-	info, err := os.Stat(root)
+	info, err := os.Lstat(root)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -1029,6 +985,9 @@ func walkFiles(root string) ([]string, error) {
 		}
 		if d.IsDir() {
 			return nil
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", path)
 		}
 		files = append(files, path)
 		return nil
@@ -1174,7 +1133,12 @@ func discoverInstalledSkills(targetDir string) (map[string]installedSkillState, 
 }
 
 func isManagedSkill(skillPath string) (bool, error) {
-	data, err := os.ReadFile(skillPath)
+	// A linked SKILL.md does not establish ownership of its directory. Do
+	// not follow it, even when its target carries managed metadata.
+	if info, err := os.Lstat(skillPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return false, nil
+	}
+	data, err := readManagedFile(skillPath)
 	if err != nil {
 		return false, err
 	}
@@ -1206,7 +1170,7 @@ func isLegacyManagedSkill(root, skillName string, canonicalFiles map[string]stri
 
 	for rel, canonicalContent := range canonicalFiles {
 		targetPath := filepath.Join(root, filepath.FromSlash(rel))
-		existing, readErr := os.ReadFile(targetPath)
+		existing, readErr := readManagedFile(targetPath)
 		if readErr != nil {
 			return false, readErr
 		}
