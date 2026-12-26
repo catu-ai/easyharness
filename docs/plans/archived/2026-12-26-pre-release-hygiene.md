@@ -83,8 +83,18 @@ to maintain after removal of the browser interface.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T20:20:26+08:00
+- Revision: 1
+- Validation: Module, vet, skill, bootstrap, schema and release checks passed.
+  Both a shared Codex layout and a separate Claude layout upgraded from
+  v0.6.2 with a local skill preserved. Repeating the install was a no-op.
+  Scenario trials distinguished plan-only approval from a delegated merge
+  and compared a new result with a rerun instead of the historical number.
+- Review: Independent review passed. A linked delta checked the correction
+  to outdated archive guidance for already delegated merge decisions.
+- Delivered: Lean handoffs covering existing users, actionable delta review
+  evidence, correct install and reopen guidance, isolated GitHub fixtures,
+  and removal of unused code and test assets. Dependency versions stayed fixed.
+- Not Delivered: No release or downstream install in this PR. The separate
+  research workflow remains unscheduled.
 - Follow-Up Issues: NONE
