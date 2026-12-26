@@ -68,8 +68,9 @@ Contract:
 - check all targets before writing or reporting a successful dry run.
   A missing directory can be created. A dangling link, a non-directory
   ancestor or a broken config file link blocks installation. Reject
-  overrides that assign two resources to the same file or require one
-  path as both a file and a directory.
+  overlapping destinations even through a linked root. Instructions and
+  config must occupy distinct files outside managed skill packages.
+  A file cannot also serve as another target's directory.
 - never overwrite an existing `.harness/config.yaml`
 - warn and continue with built-in defaults when an existing repo config is
   invalid

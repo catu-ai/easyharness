@@ -75,6 +75,7 @@ func TestInitRejectsConflictingOverrides(t *testing.T) {
 	for _, opts := range []Options{
 		{InstructionsFile: ".agents/skills"},
 		{InstructionsFile: ".agents/skills/harness-plan/SKILL.md"},
+		{InstructionsFile: ".agents/skills/harness-plan/AGENTS.md"},
 		{InstructionsFile: ".harness/config.yaml"},
 		{SkillsDir: ".harness/config.yaml/sub"},
 	} {
@@ -89,6 +90,29 @@ func TestInitRejectsConflictingOverrides(t *testing.T) {
 		if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
 			t.Fatalf("expected empty root, got %v, %v", entries, err)
 		}
+	}
+}
+
+func TestInitRejectsLinkedConfigOverlappingInstructions(t *testing.T) {
+	root := t.TempDir()
+	config := filepath.Join(root, ".harness", "config.yaml")
+	if err := os.Mkdir(filepath.Dir(config), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../AGENTS.md", config); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("version: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dryRun := range []bool{true, false} {
+		result := testService(root).Init(Options{DryRun: dryRun})
+		if result.OK || len(result.Actions) != 0 || len(result.Errors) == 0 {
+			t.Fatalf("expected config conflict: %+v", result)
+		}
+	}
+	if data, err := os.ReadFile(config); err != nil || string(data) != "version: 1\n" {
+		t.Fatalf("changed linked config: %q, %v", data, err)
 	}
 }
 
@@ -107,6 +131,17 @@ func TestInitUsesSharedSkillsDirectory(t *testing.T) {
 	}
 
 	service := testService(root)
+	for _, target := range []string{"harness-plan", "harness-plan/SKILL.md", "harness-plan/AGENTS.md"} {
+		for _, dryRun := range []bool{true, false} {
+			result := service.Init(Options{InstructionsFile: filepath.Join(shared, target), DryRun: dryRun})
+			if result.OK || len(result.Actions) != 0 || len(result.Errors) == 0 {
+				t.Fatalf("expected conflict for %s through shared root: %+v", target, result)
+			}
+		}
+	}
+	if entries, err := os.ReadDir(shared); err != nil || len(entries) != 1 {
+		t.Fatalf("unexpected writes under shared root: %v, %v", entries, err)
+	}
 	if preview := service.Init(Options{DryRun: true}); !preview.OK || len(preview.Actions) == 0 {
 		t.Fatalf("preview: %+v", preview)
 	}

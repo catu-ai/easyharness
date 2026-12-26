@@ -111,7 +111,7 @@ func (s Service) Init(opts Options) Result {
 	writes = append(writes, configWrites...)
 	errs = append(errs, configErrs...)
 	if len(errs) == 0 {
-		errs = s.checkInitPaths(writes)
+		errs = s.checkInitPaths(instructionsFile, skillsDir, skillWrites)
 	}
 	if len(errs) > 0 {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to prepare the bootstrap targets.", errs)
@@ -300,36 +300,57 @@ func (s Service) checkTargetDirs(dirs ...string) []CommandError {
 	return nil
 }
 
-// An override can require the same missing path as a file and a directory,
-// or assign one file to two resources. Each individual plan would succeed.
-func (s Service) checkInitPaths(writes []plannedWrite) []CommandError {
-	files := make(map[string]bool, len(writes))
-	for _, write := range writes {
-		if files[write.path] {
-			return []CommandError{{Path: pathLabel(s.Workdir, write.path), Message: "multiple resources target the same file"}}
+// Each managed package owns its whole directory, including files that
+// would look stale on the next install. Check the three destinations by
+// their resolved paths so a shared root cannot hide an overlap.
+func (s Service) checkInitPaths(instructions, skills string, skillWrites []plannedWrite) []CommandError {
+	config := filepath.Join(s.Workdir, repoconfig.File)
+	resolved := make(map[string]string)
+	for _, path := range []string{instructions, config, skills} {
+		existing := existingPrefix(path)
+		root, err := filepath.EvalSymlinks(existing)
+		if err != nil {
+			return []CommandError{{Path: pathLabel(s.Workdir, path), Message: err.Error()}}
 		}
-		files[write.path] = true
+		tail, _ := filepath.Rel(existing, path)
+		resolved[path] = filepath.Join(root, tail)
 	}
-	for _, write := range writes {
-		for dir := filepath.Dir(write.path); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if files[dir] {
-				return []CommandError{{Path: pathLabel(s.Workdir, dir), Message: "target is required as both a file and a directory"}}
+	if pathsOverlap(resolved[instructions], resolved[config]) {
+		return []CommandError{{Path: pathLabel(s.Workdir, instructions), Message: "instructions and repo config targets overlap"}}
+	}
+	for _, write := range skillWrites {
+		rel, _ := filepath.Rel(skills, write.path)
+		name, _, _ := strings.Cut(rel, string(filepath.Separator))
+		pkg := filepath.Join(resolved[skills], name)
+		for _, file := range []string{instructions, config} {
+			if pathsOverlap(resolved[file], pkg) {
+				return []CommandError{{
+					Path:    pathLabel(s.Workdir, file),
+					Message: fmt.Sprintf("target overlaps managed skill directory %s", pathLabel(s.Workdir, filepath.Join(skills, name))),
+				}}
 			}
 		}
 	}
 	return nil
 }
 
-// Missing directories can be created, but not through a dangling link.
-// Check the nearest existing ancestor without creating it.
-func checkTargetDir(dir string) error {
+func pathsOverlap(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+string(filepath.Separator)) || strings.HasPrefix(b, a+string(filepath.Separator))
+}
+
+func existingPrefix(path string) string {
 	for {
-		_, err := os.Lstat(dir)
-		if !os.IsNotExist(err) || dir == filepath.Dir(dir) {
-			break
+		_, err := os.Lstat(path)
+		if !os.IsNotExist(err) || path == filepath.Dir(path) {
+			return path
 		}
-		dir = filepath.Dir(dir)
+		path = filepath.Dir(path)
 	}
+}
+
+// Missing directories can be created, but not through a dangling link.
+func checkTargetDir(dir string) error {
+	dir = existingPrefix(dir)
 	info, err := os.Stat(dir)
 	if err != nil {
 		return err
