@@ -57,6 +57,24 @@ workflow surface:
 
 - `harness --version`
 
+## Workspace Directory
+
+Run workflow and repo commands at the workspace root. Starting at the
+physical working directory, check each directory for `.harness/config.yaml`,
+even if invalid. Without a manifest, a `docs/plans/active/*.md` plan or
+`.local/harness/current-plan.json` also identifies a workspace. The closest
+match wins. Check the directory containing a `.git` file or directory and
+stop there. If nothing matches, use the caller's directory.
+
+When a parent owns the workspace, fail before taking a snapshot or writing.
+Identify the root and ask the caller to change directory and retry.
+`harness status` returns the absolute path in `artifacts.project_root`.
+Repo resource commands return no actions, including for previews.
+For deliberate nested initialization see [Bootstrap Install](./bootstrap-install.md#nested-workspaces).
+
+Help, version, explicit plan template and lint paths, and user-scoped
+resource operations remain independent of this check.
+
 ## Design Principles
 
 ### Agent-Friendly by Default

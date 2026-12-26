@@ -265,9 +265,8 @@ func (a *App) runEvidenceSubmit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	inputBytes, err := a.readInput(*inputPath)
@@ -300,9 +299,8 @@ func (a *App) runEvidenceRefresh(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := evidence.Service{
@@ -333,9 +331,8 @@ func (a *App) runLandEntry(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -376,8 +373,9 @@ func (a *App) runRepoInit(args []string) int {
 	skillsDir := fs.String("skills-dir", "", "Override the skills target directory.")
 	instructionsFile := fs.String("instructions-file", "", "Override the instructions target file.")
 	dryRun := fs.Bool("dry-run", false, "Show the planned repository changes without writing files.")
+	here := fs.Bool("here", false, "Initialize this directory as a separate workspace even inside an existing one.")
 	fs.Usage = func() {
-		fmt.Fprintln(a.Stderr, "Usage: harness repo init [--agent <name>] [--skills-dir <path>] [--instructions-file <path>] [--dry-run]")
+		fmt.Fprintln(a.Stderr, "Usage: harness repo init [--agent <name>] [--skills-dir <path>] [--instructions-file <path>] [--here] [--dry-run]")
 		fmt.Fprintln(a.Stderr)
 		fmt.Fprintln(a.Stderr, "Install or refresh the managed repo instructions, skill pack, and config manifest.")
 		fmt.Fprintln(a.Stderr)
@@ -393,10 +391,9 @@ func (a *App) runRepoInit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
+	workdir, err := a.repoDir(*here)
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
+		return a.writeJSONResult(install.WorkspaceError(workdir, "repo init", install.ResourceBootstrap, install.OperationInstall, *agent, *dryRun, err))
 	}
 	result := install.Service{Workdir: workdir}.Init(install.Options{
 		Agent:            *agent,
@@ -515,10 +512,9 @@ func (a *App) runManagedResource(resource, operation string, args []string) int 
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
+	workdir, err := a.repoDir(strings.EqualFold(strings.TrimSpace(opts.Scope), install.ScopeUser))
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
+		return a.writeJSONResult(install.WorkspaceError(workdir, "repo "+resource+" "+operation, resource, operation, opts.Agent, opts.DryRun || *diff, err))
 	}
 	service := install.Service{Workdir: workdir}
 	result, text := service.Manage(resource, operation, opts, *diff)
@@ -536,8 +532,9 @@ func (a *App) runRepoConfigInit(args []string) int {
 	fs := flag.NewFlagSet("harness repo config init", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
 	dryRun := fs.Bool("dry-run", false, "Show the planned repo config change without writing files.")
+	here := fs.Bool("here", false, "Initialize this directory as a separate workspace even inside an existing one.")
 	fs.Usage = func() {
-		fmt.Fprintln(a.Stderr, "Usage: harness repo config init [--dry-run]")
+		fmt.Fprintln(a.Stderr, "Usage: harness repo config init [--here] [--dry-run]")
 		fmt.Fprintln(a.Stderr)
 		fmt.Fprintln(a.Stderr, "Create the canonical .harness/config.yaml manifest when it is missing.")
 		fmt.Fprintln(a.Stderr)
@@ -553,10 +550,9 @@ func (a *App) runRepoConfigInit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
+	workdir, err := a.repoDir(*here)
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
+		return a.writeJSONResult(install.WorkspaceError(workdir, "repo config init", install.ResourceConfig, install.OperationInstall, "", *dryRun, err))
 	}
 	result := install.Service{Workdir: workdir}.InitConfig(install.Options{DryRun: *dryRun})
 	return a.writeJSONResult(result)
@@ -583,10 +579,9 @@ func (a *App) runRepoConfigRefresh(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
+	workdir, err := a.workspaceDir()
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
+		return a.writeJSONResult(install.WorkspaceError(workdir, "repo config refresh", install.ResourceConfig, install.OperationRefresh, "", *diff, err))
 	}
 	if *diff {
 		service := install.Service{Workdir: workdir}
@@ -619,9 +614,8 @@ func (a *App) runRepoConfigGet(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := repoconfig.Load(workdir)
@@ -653,9 +647,8 @@ func (a *App) runRepoConfigList(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	prefix := ""
@@ -849,9 +842,8 @@ func (a *App) runPlanApprove(args []string) int {
 		return 2
 	}
 
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -868,7 +860,7 @@ func (a *App) runStatus(args []string) int {
 	fs.Usage = func() {
 		fmt.Fprintln(a.Stderr, "Usage: harness status [--plan <subplan-id-or-path>]")
 		fmt.Fprintln(a.Stderr)
-		fmt.Fprintln(a.Stderr, "Summarize the current plan plus local execution state for the current worktree.")
+		fmt.Fprintln(a.Stderr, "Run from the workspace root to summarize the current plan and local execution state.")
 		fmt.Fprintln(a.Stderr, "With --plan, report one subplan from the current coordinated root without changing the root plan pointer.")
 	}
 	if err := fs.Parse(args); err != nil {
@@ -882,10 +874,19 @@ func (a *App) runStatus(args []string) int {
 		return 2
 	}
 
-	workdir, err := a.Getwd()
+	workdir, err := a.workspaceDir()
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
+		result := status.Result{
+			Command: "status",
+			Summary: "Unable to resolve the workspace.",
+			Errors:  []status.StatusError{{Path: "workspace", Message: err.Error()}},
+		}
+		if workdir != "" {
+			result.Summary = "Run status from the workspace root."
+			result.Artifacts = &status.Artifacts{ProjectRoot: workdir}
+			result.NextAction = []status.NextAction{{Description: err.Error()}}
+		}
+		return a.writeJSONResult(result)
 	}
 
 	if result, settled := a.settleStatusSnapshot(workdir); !settled {
@@ -976,9 +977,8 @@ func (a *App) runReviewStart(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := review.Service{
@@ -1009,9 +1009,8 @@ func (a *App) runReviewSubmit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := review.Service{
@@ -1040,9 +1039,8 @@ func (a *App) runReviewAbort(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := review.Service{
@@ -1070,9 +1068,8 @@ func (a *App) runExecuteStart(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -1100,9 +1097,8 @@ func (a *App) runLandComplete(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -1130,9 +1126,8 @@ func (a *App) runArchive(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -1161,9 +1156,8 @@ func (a *App) runReopen(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	workdir, ok := a.requireWorkspace()
+	if !ok {
 		return 1
 	}
 	result := lifecycle.Service{
@@ -1195,6 +1189,8 @@ func (a *App) resolveTimestamp(timestampValue, dateValue string) (time.Time, err
 
 func (a *App) printRootUsage() {
 	fmt.Fprintln(a.Stderr, "Usage: harness <command> [subcommand] [flags]")
+	fmt.Fprintln(a.Stderr)
+	fmt.Fprintln(a.Stderr, "Run workspace commands from the workspace root. Use repo init --here for a nested workspace.")
 	fmt.Fprintln(a.Stderr)
 	fmt.Fprintln(a.Stderr, "Flags:")
 	fmt.Fprintln(a.Stderr, "  --version       Print JSON build information for the running harness binary")
