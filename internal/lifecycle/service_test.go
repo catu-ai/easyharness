@@ -108,6 +108,84 @@ func TestArchiveMovesPlanAndUpdatesPointers(t *testing.T) {
 	assertRawStateJSONOmitsKeys(t, filepath.Join(root, ".local", "harness", "plans", "2026-03-18-archive-smoke", "state.json"), "current_node", "plan_path", "plan_stem")
 }
 
+func TestArchiveAndReopenOnlyEditParsedCloseout(t *testing.T) {
+	const stem = "2026-03-18-archive-smoke"
+	for _, tc := range []struct {
+		name, newline, gap, metadata string
+	}{
+		{"LF", "\n", "\n", ""},
+		{"LF compact", "\n", "", ""},
+		{"CRLF", "\r\n", "\n", ""},
+		{"CRLF compact", "\r\n", "", ""},
+		// Stale metadata in the real section can let an edit to the earlier
+		// subsection pass lint, even though the plan now has the wrong revision.
+		{"stale metadata", "\n", "\n", "- Archived At: 2026-03-01T00:00:00Z\n- Revision: 9\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			active := filepath.Join(root, "docs/plans/active", stem+".md")
+			archived := filepath.Join(root, "docs/plans/archived", stem+".md")
+			prefix, _, ok := strings.Cut(buildActiveArchiveCandidate(t), "## Closeout\n")
+			if !ok {
+				t.Fatal("missing Closeout in fixture")
+			}
+			prefix += "### Closeout\n\n- Example: leave me alone.\n\n## Closeout\n" + tc.gap
+			render := func(metadata, marker string) string {
+				return strings.ReplaceAll(prefix+metadata+
+					"- Validation: "+marker+"Ran checks\n  with continuation text.\n"+
+					"- Review: "+marker+"Passed.\n"+
+					"- Delivered: "+marker+"All.\n"+
+					"- Not Delivered: "+marker+"None.\n"+
+					"- Follow-Up Issues: "+marker+"NONE\n", "\n", tc.newline)
+			}
+			check := func(path, want string) {
+				t.Helper()
+				if lint := plan.LintFile(path); !lint.OK {
+					t.Fatalf("lint %s: %v", path, lint.Errors)
+				}
+				got, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got) != want {
+					t.Fatalf("unexpected plan %s\ngot: %q\nwant: %q", path, got, want)
+				}
+			}
+			writeFile(t, active, render(tc.metadata, ""))
+			if lint := plan.LintFile(active); !lint.OK {
+				t.Fatalf("invalid active plan: %v", lint.Errors)
+			}
+			state := &runstate.State{
+				ExecutionStartedAt: "2026-03-18T01:55:00Z",
+				ActiveReviewRound: &runstate.ReviewRound{
+					RoundID: "review-001-full", Kind: "full", Revision: 1, Aggregated: true, Decision: "pass",
+				},
+			}
+			if _, err := saveLifecycleState(t, root, stem, state); err != nil {
+				t.Fatal(err)
+			}
+			svc := lifecycle.Service{Workdir: root, Now: func() time.Time {
+				return time.Date(2026, 3, 18, 2, 0, 0, 0, time.UTC)
+			}}
+			if result := svc.Archive(); !result.OK {
+				t.Fatalf("archive: %v", result.Errors)
+			}
+			check(archived, render("- Archived At: 2026-03-18T02:00:00Z\n- Revision: 1\n", ""))
+			doc, err := plan.LoadFile(archived)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if issues := lifecycle.EvaluateArchivedReviewCoverage(root, stem, doc, state); len(issues) != 0 {
+				t.Fatalf("archived review coverage: %v", issues)
+			}
+			if result := svc.Reopen("finalize-fix"); !result.OK {
+				t.Fatalf("reopen: %v", result.Errors)
+			}
+			check(active, render("", plan.PlaceholderUpdateRequiredAfterReopen+" — "))
+		})
+	}
+}
+
 func TestArchiveMovesSupplementsDirectoryWithPlanPackage(t *testing.T) {
 	root := t.TempDir()
 	activeRelPath := "docs/plans/active/2026-03-18-archive-smoke.md"

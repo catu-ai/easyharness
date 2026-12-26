@@ -27,14 +27,9 @@ type Artifacts = contracts.LifecycleArtifacts
 type NextAction = contracts.NextAction
 type CommandError = contracts.ErrorDetail
 
-type editablePlan struct {
-	Frontmatter plan.Frontmatter
-	Body        string
-}
-
 func (s Service) ExecuteStart() Result {
 	now := s.now()
-	_, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
+	_, doc, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "execute start"
 		return *errResult
@@ -108,7 +103,7 @@ func (s Service) ExecuteStart() Result {
 
 func (s Service) PlanApprove(by string) Result {
 	now := s.now()
-	currentPath, doc, editable, _, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, _, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "plan approve"
 		return *errResult
@@ -144,8 +139,8 @@ func (s Service) PlanApprove(by string) Result {
 			Message: err.Error(),
 		}})
 	}
-	editable.Frontmatter.ApprovedAt = now.Format(time.RFC3339)
-	content, err := renderEditablePlan(editable.Frontmatter, editable.Body)
+	doc.Frontmatter.ApprovedAt = now.Format(time.RFC3339)
+	content, err := renderEditablePlan(doc.Frontmatter, doc.Body())
 	if err != nil {
 		return errorResult("plan approve", "Unable to render the tracked plan with approval metadata.", []CommandError{{
 			Path:    "frontmatter",
@@ -193,7 +188,7 @@ func (s Service) PlanApprove(by string) Result {
 
 func (s Service) Archive() Result {
 	now := s.now()
-	currentPath, doc, editable, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "archive"
 		return *errResult
@@ -218,7 +213,7 @@ func (s Service) Archive() Result {
 		closeout,
 	}, "\n"))
 
-	body, err := replaceTopLevelSection(editable.Body, "Closeout", closeout)
+	content, err := doc.WithSectionText("Closeout", closeout)
 	if err != nil {
 		return errorResult("archive", "Unable to update Closeout.", []CommandError{{Path: "section.Closeout", Message: err.Error()}})
 	}
@@ -230,10 +225,6 @@ func (s Service) Archive() Result {
 		return errorResult("archive", "Archived target path already exists.", []CommandError{{Path: "path", Message: fmt.Sprintf("target already exists: %s", targetPath)}})
 	}
 
-	content, err := renderEditablePlan(editable.Frontmatter, body)
-	if err != nil {
-		return errorResult("archive", "Unable to render archived plan.", []CommandError{{Path: "frontmatter", Message: err.Error()}})
-	}
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return errorResult("archive", "Unable to create archived plan directory.", []CommandError{{Path: "path", Message: err.Error()}})
 	}
@@ -319,7 +310,7 @@ func (s Service) Archive() Result {
 
 func (s Service) Reopen(mode string) Result {
 	now := s.now()
-	currentPath, doc, editable, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "reopen"
 		return *errResult
@@ -357,7 +348,8 @@ func (s Service) Reopen(mode string) Result {
 		baseStepCount = len(pkg.Subplans)
 	}
 
-	body, err := markCloseoutUpdateRequired(editable.Body)
+	closeout := markCloseoutUpdateRequired(doc.SectionText("Closeout"))
+	content, err := doc.WithSectionText("Closeout", closeout)
 	if err != nil {
 		return errorResult("reopen", "Unable to refresh Closeout.", []CommandError{{Path: "section.Closeout", Message: err.Error()}})
 	}
@@ -369,10 +361,6 @@ func (s Service) Reopen(mode string) Result {
 		return errorResult("reopen", "Active target path already exists.", []CommandError{{Path: "path", Message: fmt.Sprintf("target already exists: %s", targetPath)}})
 	}
 
-	content, err := renderEditablePlan(editable.Frontmatter, body)
-	if err != nil {
-		return errorResult("reopen", "Unable to render reopened plan.", []CommandError{{Path: "frontmatter", Message: err.Error()}})
-	}
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return errorResult("reopen", "Unable to create active plan directory.", []CommandError{{Path: "path", Message: err.Error()}})
 	}
@@ -460,7 +448,7 @@ func (s Service) Reopen(mode string) Result {
 
 func (s Service) Land(prURL, commit string) Result {
 	now := s.now()
-	currentPath, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "land"
 		return *errResult
@@ -578,7 +566,7 @@ func (s Service) Land(prURL, commit string) Result {
 
 func (s Service) LandComplete() Result {
 	now := s.now()
-	currentPath, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "land complete"
 		return *errResult
@@ -625,11 +613,11 @@ func (s Service) LandComplete() Result {
 	}
 }
 
-func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, string, string, *runstate.State, string, func(), *Result) {
+func (s Service) loadCurrentPlan() (string, *plan.Document, string, string, *runstate.State, string, func(), *Result) {
 	release := func() {}
 	currentPath, err := plan.DetectCurrentPath(s.Workdir)
 	if err != nil {
-		return "", nil, nil, "", "", nil, "", release, &Result{
+		return "", nil, "", "", nil, "", release, &Result{
 			OK:      false,
 			Summary: "Unable to determine the current plan.",
 			Errors:  []CommandError{{Path: "plan", Message: err.Error()}},
@@ -638,7 +626,7 @@ func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, strin
 	planStem := strings.TrimSuffix(filepath.Base(currentPath), filepath.Ext(currentPath))
 	release, err = runstate.AcquireStateMutationLock(s.Workdir, planStem)
 	if err != nil {
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
+		return "", nil, "", "", nil, "", func() {}, &Result{
 			OK:      false,
 			Summary: "Another local state mutation is already in progress.",
 			Errors:  []CommandError{{Path: "state", Message: err.Error()}},
@@ -647,7 +635,7 @@ func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, strin
 	currentPath, err = plan.DetectCurrentPathLocked(s.Workdir, planStem)
 	if err != nil {
 		release()
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
+		return "", nil, "", "", nil, "", func() {}, &Result{
 			OK:      false,
 			Summary: "Unable to determine the current plan.",
 			Errors:  []CommandError{{Path: "plan", Message: err.Error()}},
@@ -656,25 +644,16 @@ func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, strin
 	doc, err := plan.LoadFile(currentPath)
 	if err != nil {
 		release()
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
+		return "", nil, "", "", nil, "", func() {}, &Result{
 			OK:      false,
 			Summary: "Unable to read the current plan.",
-			Errors:  []CommandError{{Path: "plan", Message: err.Error()}},
-		}
-	}
-	editable, err := loadEditablePlan(currentPath)
-	if err != nil {
-		release()
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
-			OK:      false,
-			Summary: "Unable to load the editable plan representation.",
 			Errors:  []CommandError{{Path: "plan", Message: err.Error()}},
 		}
 	}
 	relCurrentPath, err := filepath.Rel(s.Workdir, currentPath)
 	if err != nil {
 		release()
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
+		return "", nil, "", "", nil, "", func() {}, &Result{
 			OK:      false,
 			Summary: "Unable to relativize the current plan path.",
 			Errors:  []CommandError{{Path: "path", Message: err.Error()}},
@@ -684,67 +663,16 @@ func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, strin
 	state, statePath, err := runstate.LoadState(s.Workdir, planStem)
 	if err != nil {
 		release()
-		return "", nil, nil, "", "", nil, "", func() {}, &Result{
+		return "", nil, "", "", nil, "", func() {}, &Result{
 			OK:      false,
 			Summary: "Unable to read local harness state.",
 			Errors:  []CommandError{{Path: "state", Message: err.Error()}},
 		}
 	}
-	return currentPath, doc, editable, planStem, relCurrentPath, state, statePath, release, nil
+	return currentPath, doc, planStem, relCurrentPath, state, statePath, release, nil
 }
 
-func loadEditablePlan(path string) (*editablePlan, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	rawFrontmatter, body, err := splitFrontmatter(string(content))
-	if err != nil {
-		return nil, err
-	}
-	var frontmatter plan.Frontmatter
-	if err := yaml.Unmarshal([]byte(rawFrontmatter), &frontmatter); err != nil {
-		return nil, fmt.Errorf("parse frontmatter: %w", err)
-	}
-	return &editablePlan{Frontmatter: frontmatter, Body: strings.TrimLeft(body, "\n")}, nil
-}
-
-func splitFrontmatter(content string) (string, string, error) {
-	lines := strings.Split(content, "\n")
-	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
-		return "", "", fmt.Errorf("file must start with YAML frontmatter delimited by ---")
-	}
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			return strings.Join(lines[1:i], "\n"), strings.Join(lines[i+1:], "\n"), nil
-		}
-	}
-	return "", "", fmt.Errorf("frontmatter is missing a closing --- delimiter")
-}
-
-func replaceTopLevelSection(body, sectionName, newContent string) (string, error) {
-	header := "## " + sectionName + "\n\n"
-	start := strings.Index(body, header)
-	if start == -1 {
-		return "", fmt.Errorf("missing ## %s section", sectionName)
-	}
-
-	searchStart := start + len(header)
-	nextRelative := strings.Index(body[searchStart:], "\n## ")
-	end := len(body)
-	if nextRelative != -1 {
-		end = searchStart + nextRelative + 1
-	}
-
-	replacement := fmt.Sprintf("## %s\n\n%s\n\n", sectionName, strings.TrimSpace(newContent))
-	return body[:start] + replacement + strings.TrimLeft(body[end:], "\n"), nil
-}
-
-func markCloseoutUpdateRequired(body string) (string, error) {
-	currentBody, err := topLevelSectionBody(body, "Closeout")
-	if err != nil {
-		return "", err
-	}
+func markCloseoutUpdateRequired(currentBody string) string {
 	lines := strings.Split(stripLabeledLines(currentBody, []string{"Archived At", "Revision"}), "\n")
 	for index, rawLine := range lines {
 		line := strings.TrimSpace(rawLine)
@@ -762,23 +690,7 @@ func markCloseoutUpdateRequired(body string) (string, error) {
 			lines[index] = fmt.Sprintf("- %s: %s — %s", strings.TrimSpace(label), plan.PlaceholderUpdateRequiredAfterReopen, value)
 		}
 	}
-	return replaceTopLevelSection(body, "Closeout", strings.TrimSpace(strings.Join(lines, "\n")))
-}
-
-func topLevelSectionBody(body, sectionName string) (string, error) {
-	header := "## " + sectionName + "\n\n"
-	start := strings.Index(body, header)
-	if start == -1 {
-		return "", fmt.Errorf("missing ## %s section", sectionName)
-	}
-
-	searchStart := start + len(header)
-	nextRelative := strings.Index(body[searchStart:], "\n## ")
-	end := len(body)
-	if nextRelative != -1 {
-		end = searchStart + nextRelative + 1
-	}
-	return strings.TrimSpace(body[searchStart:end]), nil
+	return strings.Join(lines, "\n")
 }
 
 func renderEditablePlan(frontmatter plan.Frontmatter, body string) (string, error) {
