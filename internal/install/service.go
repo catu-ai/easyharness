@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -98,6 +99,10 @@ func (s Service) Init(opts Options) Result {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", []CommandError{{Path: "skills.dir", Message: err.Error()}})
 	}
 
+	if errs := s.checkTargetDirs(filepath.Dir(instructionsFile), skillsDir); len(errs) > 0 {
+		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", errs)
+	}
+
 	writes, errs := s.planInstructionsInstall(instructionsFile, skillsDir)
 	skillWrites, skillErrs := s.planSkillsInstall(skillsDir)
 	writes = append(writes, skillWrites...)
@@ -105,14 +110,13 @@ func (s Service) Init(opts Options) Result {
 	configWrites, configWarnings, configErrs := s.planRepoConfigInit()
 	writes = append(writes, configWrites...)
 	errs = append(errs, configErrs...)
+	if len(errs) == 0 {
+		errs = s.checkInitPaths(instructionsFile, skillsDir, skillWrites)
+	}
 	if len(errs) > 0 {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to prepare the bootstrap targets.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to write the bootstrap targets.", []CommandError{*err})
-	}
-
-	return s.successResultWithWarnings("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, writes, configWarnings)
+	return s.runWrites("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, writes, configWarnings)
 }
 
 func (s Service) InitConfig(opts Options) Result {
@@ -122,10 +126,7 @@ func (s Service) InitConfig(opts Options) Result {
 	if len(errs) > 0 {
 		return s.errorResult("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, "Unable to prepare the repo config target.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, "Unable to write the repo config target.", []CommandError{*err})
-	}
-	return s.successResultWithWarnings("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, writes, warnings)
+	return s.runWrites("repo config init", ResourceConfig, OperationInstall, scope, agent, opts.DryRun, writes, warnings)
 }
 
 func (s Service) RefreshConfig(opts Options) Result {
@@ -135,10 +136,7 @@ func (s Service) RefreshConfig(opts Options) Result {
 	if len(errs) > 0 {
 		return s.errorResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, "Unable to refresh the repo config target.", errs)
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return s.errorResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, "Unable to write the repo config target.", []CommandError{*err})
-	}
-	return s.successResult("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, writes)
+	return s.runWrites("repo config refresh", ResourceConfig, OperationRefresh, scope, agent, opts.DryRun, writes, nil)
 }
 
 func (s Service) PlanConfigRefreshDiff() (string, []CommandError) {
@@ -195,8 +193,8 @@ func (s Service) Manage(resource, operation string, opts Options, diff bool) (Re
 	if resource == ResourceInstructions {
 		dir = filepath.Dir(targetFile)
 	}
-	if err := checkTargetDir(dir); err != nil {
-		return fail(resolve, CommandError{Path: pathLabel(s.Workdir, dir), Message: err.Error()})
+	if errs := s.checkTargetDirs(dir); len(errs) > 0 {
+		return fail(resolve, errs...)
 	}
 
 	var writes []plannedWrite
@@ -219,12 +217,13 @@ func (s Service) Manage(resource, operation string, opts Options, diff bool) (Re
 		if len(errs) > 0 {
 			return fail("Unable to preview the "+resource+" target.", errs...)
 		}
-		return s.successResult(command, resource, operation, scope, agent, true, writes), text
+		return s.runWrites(command, resource, operation, scope, agent, true, writes, nil), text
 	}
-	if err := s.applyWrites(writes, opts.DryRun); err != nil {
-		return fail("Unable to write the "+resource+" target.", *err)
+	result := s.runWrites(command, resource, operation, scope, agent, opts.DryRun, writes, nil)
+	if result.OK {
+		result.Warnings = s.repoConfigWarnings(scope)
 	}
-	return s.successResultWithWarnings(command, resource, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope)), ""
+	return result, ""
 }
 
 func (s Service) resolveSkillsDir(agent, scope, override, flag string) (string, error) {
@@ -292,16 +291,66 @@ func (s Service) codexHome() (string, error) {
 	return filepath.Join(home, ".codex"), nil
 }
 
-// Missing directories can be created, but not through a dangling link.
-// Check the nearest existing ancestor without creating it.
-func checkTargetDir(dir string) error {
-	for {
-		_, err := os.Lstat(dir)
-		if !os.IsNotExist(err) || dir == filepath.Dir(dir) {
-			break
+func (s Service) checkTargetDirs(dirs ...string) []CommandError {
+	for _, dir := range dirs {
+		if err := checkTargetDir(dir); err != nil {
+			return []CommandError{{Path: pathLabel(s.Workdir, dir), Message: err.Error()}}
 		}
-		dir = filepath.Dir(dir)
 	}
+	return nil
+}
+
+// Each managed package owns its whole directory, including files that
+// would look stale on the next install. Check the three destinations by
+// their resolved paths so a shared root cannot hide an overlap.
+func (s Service) checkInitPaths(instructions, skills string, skillWrites []plannedWrite) []CommandError {
+	config := filepath.Join(s.Workdir, repoconfig.File)
+	resolved := make(map[string]string)
+	for _, path := range []string{instructions, config, skills} {
+		existing := existingPrefix(path)
+		root, err := filepath.EvalSymlinks(existing)
+		if err != nil {
+			return []CommandError{{Path: pathLabel(s.Workdir, path), Message: err.Error()}}
+		}
+		tail, _ := filepath.Rel(existing, path)
+		resolved[path] = filepath.Join(root, tail)
+	}
+	if pathsOverlap(resolved[instructions], resolved[config]) {
+		return []CommandError{{Path: pathLabel(s.Workdir, instructions), Message: "instructions and repo config targets overlap"}}
+	}
+	for _, write := range skillWrites {
+		rel, _ := filepath.Rel(skills, write.path)
+		name, _, _ := strings.Cut(rel, string(filepath.Separator))
+		pkg := filepath.Join(resolved[skills], name)
+		for _, file := range []string{instructions, config} {
+			if pathsOverlap(resolved[file], pkg) {
+				return []CommandError{{
+					Path:    pathLabel(s.Workdir, file),
+					Message: fmt.Sprintf("target overlaps managed skill directory %s", pathLabel(s.Workdir, filepath.Join(skills, name))),
+				}}
+			}
+		}
+	}
+	return nil
+}
+
+func pathsOverlap(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+string(filepath.Separator)) || strings.HasPrefix(b, a+string(filepath.Separator))
+}
+
+func existingPrefix(path string) string {
+	for {
+		_, err := os.Lstat(path)
+		if !os.IsNotExist(err) || path == filepath.Dir(path) {
+			return path
+		}
+		path = filepath.Dir(path)
+	}
+}
+
+// Missing directories can be created, but not through a dangling link.
+func checkTargetDir(dir string) error {
+	dir = existingPrefix(dir)
 	info, err := os.Stat(dir)
 	if err != nil {
 		return err
@@ -614,23 +663,36 @@ func (s Service) planSkillsUninstall(targetDir string) ([]plannedWrite, []Comman
 	return writes, nil
 }
 
-func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError) {
-	configPath := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
-	info, statErr := os.Stat(configPath)
-	if statErr != nil && !os.IsNotExist(statErr) {
-		return nil, nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: fmt.Sprintf("inspect repo config target: %v", statErr),
+func (s Service) loadRepoConfigTarget() (repoconfig.LoadResult, []CommandError) {
+	path := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
+	// Distinguish a missing config from a broken link to one.
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		err = checkTargetDir(filepath.Dir(path))
+	} else if err == nil && info.Mode()&os.ModeSymlink != 0 {
+		info, err = os.Stat(path)
+	}
+	if err != nil {
+		return repoconfig.LoadResult{}, []CommandError{{
+			Path:    pathLabel(s.Workdir, path),
+			Message: fmt.Sprintf("inspect repo config target: %v", err),
 		}}
 	}
-	if statErr == nil && info.IsDir() {
-		return nil, nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: "repo config target is a directory",
-		}}
+	if info != nil && !info.Mode().IsRegular() {
+		message := "repo config target is not a regular file"
+		if info.IsDir() {
+			message = "repo config target is a directory"
+		}
+		return repoconfig.LoadResult{}, []CommandError{{Path: pathLabel(s.Workdir, path), Message: message}}
 	}
+	return repoconfig.Load(s.Workdir), nil
+}
 
-	result := repoconfig.Load(s.Workdir)
+func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError) {
+	result, errs := s.loadRepoConfigTarget()
+	if len(errs) > 0 {
+		return nil, nil, errs
+	}
 	if result.Exists {
 		return []plannedWrite{{
 			path:    result.Path,
@@ -647,22 +709,10 @@ func (s Service) planRepoConfigInit() ([]plannedWrite, []string, []CommandError)
 }
 
 func (s Service) planRepoConfigRefresh() ([]plannedWrite, []CommandError) {
-	configPath := filepath.Join(s.Workdir, filepath.FromSlash(repoconfig.File))
-	info, statErr := os.Stat(configPath)
-	if statErr != nil && !os.IsNotExist(statErr) {
-		return nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: fmt.Sprintf("inspect repo config target: %v", statErr),
-		}}
+	result, errs := s.loadRepoConfigTarget()
+	if len(errs) > 0 {
+		return nil, errs
 	}
-	if statErr == nil && info.IsDir() {
-		return nil, []CommandError{{
-			Path:    pathLabel(s.Workdir, configPath),
-			Message: "repo config target is a directory",
-		}}
-	}
-
-	result := repoconfig.Load(s.Workdir)
 	if result.Exists && !result.Valid {
 		return nil, []CommandError{{
 			Path:    pathLabel(s.Workdir, result.Path),
@@ -730,36 +780,44 @@ func (s Service) renderCanonicalSkillFiles() (map[string]map[string]string, erro
 	return skills, nil
 }
 
-func (s Service) applyWrites(writes []plannedWrite, dryRun bool) *CommandError {
-	if dryRun {
+func (write *plannedWrite) apply() error {
+	switch write.kind {
+	case ActionNoop:
 		return nil
-	}
-	for _, write := range writes {
-		switch write.kind {
-		case ActionNoop:
-			continue
-		case ActionDelete:
-			if err := os.Remove(write.path); err != nil && !os.IsNotExist(err) {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("remove path: %v", err)}
+	case ActionDelete:
+		if err := os.Remove(write.path); err != nil {
+			if !os.IsNotExist(err) {
+				return fmt.Errorf("remove path: %w", err)
 			}
-			pruneEmptyParents(filepath.Dir(write.path), write.pruneTo)
-		default:
-			if err := os.MkdirAll(filepath.Dir(write.path), 0o755); err != nil {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("create parent directory: %v", err)}
-			}
-			if err := os.WriteFile(write.path, write.content, 0o644); err != nil {
-				return &CommandError{Path: pathLabel(s.Workdir, write.path), Message: fmt.Sprintf("write file: %v", err)}
-			}
+			write.kind = ActionNoop
+			write.details = "File is already absent."
+		}
+		pruneEmptyParents(filepath.Dir(write.path), write.pruneTo)
+	default:
+		if err := os.MkdirAll(filepath.Dir(write.path), 0o755); err != nil {
+			return fmt.Errorf("create parent directory: %w", err)
+		}
+		if err := os.WriteFile(write.path, write.content, 0o644); err != nil {
+			return fmt.Errorf("write file: %w", err)
 		}
 	}
 	return nil
 }
 
-func (s Service) successResult(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite) Result {
-	return s.successResultWithWarnings(command, resource, operation, scope, agent, dryRun, writes, nil)
-}
-
-func (s Service) successResultWithWarnings(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite, warnings []string) Result {
+func (s Service) runWrites(command, resource, operation, scope, agent string, dryRun bool, writes []plannedWrite, warnings []string) Result {
+	if !dryRun {
+		for i := range writes {
+			if err := writes[i].apply(); err != nil {
+				done := toActions(s.Workdir, writes[:i])
+				done = slices.DeleteFunc(done, func(a Action) bool { return a.Kind == ActionNoop })
+				failure := CommandError{Path: pathLabel(s.Workdir, writes[i].path), Message: err.Error()}
+				summary := fmt.Sprintf("Stopped at %s after %d completed change(s).", failure.Path, len(done))
+				result := s.errorResult(command, resource, operation, scope, agent, false, summary, []CommandError{failure})
+				result.Actions = done
+				return result
+			}
+		}
+	}
 	return Result{
 		OK:         true,
 		Command:    command,
