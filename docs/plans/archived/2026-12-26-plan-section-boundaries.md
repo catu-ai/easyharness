@@ -71,8 +71,15 @@ overwrite an earlier subsection with the same name.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T23:38:42+08:00
+- Revision: 1
+- Validation: All five regression cases failed on 54cc96f and passed with
+  the fix, including exact file comparisons and archived review coverage.
+  The full Go suite, targeted go vet, git diff --check and CLI replays of
+  two archive and three reopen examples passed.
+- Review: Independent full review passed on 8d5a820 with no findings. Extra
+  cases covered Unicode, header comments, heading spaces and no final newline.
+- Delivered: Archive and reopen now edit the Closeout body identified by
+  the plan parser, preserving the original frontmatter and other sections.
+- Not Delivered: None within scope.
 - Follow-Up Issues: NONE
