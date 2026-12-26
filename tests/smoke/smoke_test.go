@@ -322,7 +322,9 @@ func TestInitBootstrapsFreshRepository(t *testing.T) {
 	}
 }
 
-func TestInitRetiresManagedDiscoveryInBothLayouts(t *testing.T) {
+func TestInitRetiresManagedSkillsInBothLayouts(t *testing.T) {
+	retired := []string{"harness-discovery", "harness-land"}
+	want := []string{"harness-execute", "harness-explain", "harness-plan", "harness-reviewer"}
 	for _, layout := range []struct {
 		agent, instructions, skills string
 	}{
@@ -333,26 +335,30 @@ func TestInitRetiresManagedDiscoveryInBothLayouts(t *testing.T) {
 			w := support.NewWorkspace(t)
 			w.WriteFile(t, layout.instructions, []byte(`Local rules
 <!-- easyharness:begin version="v0.7.0" -->
-Use harness-discovery.
+Use harness-discovery and harness-land.
 <!-- easyharness:end -->
 `))
-			retired := layout.skills + "/harness-discovery/SKILL.md"
-			w.WriteFile(t, retired, []byte(`---
-name: harness-discovery
-description: Explore the problem.
+			skillFile := func(name string) string { return layout.skills + "/" + name + "/SKILL.md" }
+			for _, name := range retired {
+				w.WriteFile(t, skillFile(name), []byte(`---
+name: `+name+`
+description: Retired skill.
 metadata:
   easyharness-managed: "true"
   easyharness-version: v0.7.0
 ---
 `))
+			}
 			args := []string{"repo", "init"}
 			if layout.agent == "claude" {
 				args = append(args, "--agent", layout.agent, "--instructions-file", layout.instructions, "--skills-dir", layout.skills)
 			}
 			preview := support.Run(t, w.Root, "repo", "skills", "install", "--agent", layout.agent, "--dir", layout.skills, "--diff")
 			support.RequireSuccess(t, preview)
-			support.RequireContains(t, preview.Stdout, "--- a/"+retired+"\n+++ /dev/null")
-			support.RequireFileExists(t, w.Path(retired))
+			for _, name := range retired {
+				support.RequireContains(t, preview.Stdout, "--- a/"+skillFile(name)+"\n+++ /dev/null")
+				support.RequireFileExists(t, w.Path(skillFile(name)))
+			}
 
 			support.RequireSuccess(t, support.Run(t, w.Root, args...))
 			rules, err := os.ReadFile(w.Path(layout.instructions))
@@ -361,22 +367,27 @@ metadata:
 			}
 			support.RequireContains(t, string(rules), "Local rules")
 			support.RequireContains(t, string(rules), layout.skills)
-			if strings.Contains(string(rules), "harness-discovery") {
-				t.Fatalf("retired guidance remains in %s", layout.instructions)
+			for _, name := range retired {
+				if strings.Contains(string(rules), name) {
+					t.Fatalf("retired %s guidance remains in %s", name, layout.instructions)
+				}
 			}
-			want := []string{"harness-execute", "harness-explain", "harness-land", "harness-plan", "harness-reviewer"}
 			entries, err := os.ReadDir(w.Path(layout.skills))
 			if err != nil || len(entries) != len(want) {
-				t.Fatalf("expected five skill directories, got %v, err=%v", entries, err)
+				t.Fatalf("expected %v, got %v, err=%v", want, entries, err)
 			}
 			for _, name := range want {
-				support.RequireFileExists(t, w.Path(layout.skills+"/"+name+"/SKILL.md"))
+				support.RequireFileExists(t, w.Path(skillFile(name)))
 				support.RequireContains(t, string(rules), name)
 			}
 
 			// The name alone never gives the installer ownership.
-			const personal = "---\nname: harness-discovery\ndescription: My own notes.\n---\n"
-			w.WriteFile(t, retired, []byte(personal))
+			personal := make(map[string]string)
+			for _, name := range retired {
+				path := skillFile(name)
+				personal[path] = "---\nname: " + name + "\ndescription: My own notes.\n---\n"
+				w.WriteFile(t, path, []byte(personal[path]))
+			}
 			again := support.Run(t, w.Root, args...)
 			support.RequireSuccess(t, again)
 			for _, action := range support.RequireJSONResult[bootstrapResult](t, again).Actions {
@@ -384,8 +395,10 @@ metadata:
 					t.Fatalf("unexpected change on refresh: %#v", action)
 				}
 			}
-			if got, err := os.ReadFile(w.Path(retired)); err != nil || string(got) != personal {
-				t.Fatalf("user skill changed: %q, err=%v", got, err)
+			for path, content := range personal {
+				if got, err := os.ReadFile(w.Path(path)); err != nil || string(got) != content {
+					t.Fatalf("user skill %s changed: %q, err=%v", path, got, err)
+				}
 			}
 		})
 	}

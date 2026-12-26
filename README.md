@@ -49,14 +49,16 @@ Claude Code repository with its own instructions and skills, use
 harness repo init --agent claude --instructions-file CLAUDE.md --skills-dir .claude/skills
 ```
 
-Both commands install the same workflow and create `.harness/config.yaml`
+Both commands install the same four skills (`harness-plan`, `harness-execute`,
+`harness-reviewer` and `harness-explain`) and create `.harness/config.yaml`
 if missing. If `CLAUDE.md` imports `@AGENTS.md` and `.claude/skills` links
 to `.agents/skills`, run only the default command.
 
-Upgrading the CLI leaves installed instructions and skills in place. Rerun
-the original command for each distinct layout, then restart the agent.
-Refresh manages each skill package as a whole. **Move personal files out
-of managed skill directories before refreshing** or they may be deleted.
+Upgrading the CLI leaves installed instructions and skills in place.
+**Move personal files out of managed skill directories before refreshing**
+or they may be deleted. Rerun the original command for each distinct
+layout to refresh instructions and skills together, then restart the agent.
+This removes the old managed Discovery and Land skills.
 
 Use `--dry-run` to list planned actions or preview the text changes with
 `--diff` first. For custom targets, use `--file` for instructions and
@@ -134,11 +136,9 @@ approval. You can explicitly delegate the plan decision, the merge decision
 or both for a particular task. The controller reviews each delegated step
 and explains the decision.
 
-Use `harness-execute` to resume after an interruption. If a PR has already
-merged, the agent checks the merge record and finishes any remaining
-bookkeeping with `harness land` and `harness land complete`. Refresh the
-[installed instructions and skills](#quickstart) together to retire the
-separate Land skill.
+Use `harness-execute` to resume after an interruption. If the PR has
+merged, the agent verifies the merge, records it with `harness land`
+if needed and finishes bookkeeping with `harness land complete`.
 
 At any point you can ask for a visual comparison, such as “Show me how the
 export would change.” The agent can also use `harness-explain` proactively

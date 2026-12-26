@@ -39,7 +39,7 @@ Keep the separate merge decision visible when the Land skill goes away.
   the PR, reviewed candidate, CI, sync and mergeability, handles drift and
   records a verified merge before cleanup. Resuming before or after the
   record finishes once, confirms idle and distinguishes rollout status.
-- [ ] New installs and refreshes from v0.7.0 on Codex and Claude Code route
+- [x] New installs and refreshes from v0.7.0 on Codex and Claude Code route
   merges to Execute, omit managed Land and preserve local resources. After
   integrating the Plan change the pack contains only Plan, Execute,
   Reviewer and Explain.
@@ -65,7 +65,7 @@ Keep the separate merge decision visible when the Land skill goes away.
 
 ### Step 2: Verify distribution and refresh
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Both layouts retire the managed package and keep local content.
 - Covers: Criterion 2
 - Check: Test preview and removal, sync generated files and compare installs

@@ -21,9 +21,9 @@ The approved plan takes precedence over skills in `.agents/skills/`.
 
 - `harness-plan` to clarify a goal in chat or propose tracked work.
   Record explicit plan approval with `harness plan approve --by human`.
-- `harness-execute` to publish, verify, merge with separate approval and
-  resume after a merge. Before archive an independent reviewer uses
-  `harness-reviewer` and submits its own judgment.
+- `harness-execute` to implement, publish, verify and resume after a merge.
+  Merge only with separate approval. Before archive an independent
+  reviewer uses `harness-reviewer` and submits its own judgment.
 - `harness-explain` whenever a visual would help.
 
 Plan and merge each require human authorization. Honor explicit delegation

@@ -28,8 +28,8 @@ completed steps and acceptance criteria, then commit the candidate.
 
 ## Merge and recovery
 
-At `execution/finalize/await_merge` or `land`, verify the recorded PR
-and reviewed candidate on the forge.
+At `execution/finalize/await_merge` or `land`, verify the recorded PR,
+target branch and reviewed candidate on the forge.
 
 - **Open PR.** Recheck CI, sync and mergeability. Resolve drift and renew
   testing and review if the candidate changes. Without separate merge
