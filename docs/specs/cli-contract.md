@@ -887,8 +887,10 @@ Recommended next action:
 - create or verify durable follow-up notes for deferred work
 - commit and push the archived plan for `standard`, or update the repo-visible
   breadcrumb for `lightweight`
-- wait for post-archive CI or human merge approval once publish, CI, and sync
-  evidence move the candidate into `execution/finalize/await_merge`
+- once publish, CI and sync evidence reach `execution/finalize/await_merge`,
+  verify separate human authorization for the merge. If the user delegated
+  this decision, review the PR and decide within that grant. Ask only for
+  missing authority
 - reopen with `harness reopen --mode finalize-fix` for narrow repair or
   `harness reopen --mode new-step` when the invalidation deserves a new step
 
