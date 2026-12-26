@@ -10,13 +10,18 @@ size: S
 
 ## Goal
 
-A person who never opens the plan, diff or PR can catch a wrong outcome
-early and understand what actually shipped. One controller handles the work.
+One controller helps the user work out what will solve their problem, catches
+misunderstandings even when the user is away and explains the result in chat.
+The user can steer the work without reading a plan, diff or PR.
 
 ### Decisions and Constraints
 
+- Separate the user's problem, suggested approach and explicit constraints.
+  Check the proposal and the controller's own interpretation against a
+  concrete case that could change the recommendation. Respect a settled
+  tradeoff unless new evidence changes its consequences.
 - Show the intended outcome and surprising defaults before work starts.
-  Use that conversation to resolve choices that would change the goal.
+  Resolve what the evidence can. Ask only for a decision that still matters.
 - Assume the user may then be away. Within the grant, choose the best
   reversible path that preserves intent and disclose the choice at handoff.
   If a tradeoff exceeds the grant, isolate it, finish everything else and
@@ -38,8 +43,10 @@ early and understand what actually shipped. One controller handles the work.
 
 ## Acceptance Criteria
 
-- [ ] Before approval the controller conveys the expected result and material
-      choices directly. A simple change needs no invented design question.
+- [ ] Before approval the controller shows the expected result in chat. If
+      the proposal misses the goal, explain why and recommend a better path.
+      Respect firm constraints and invent no objection or question for a
+      simple edit.
 - [ ] Workers and reviewers check actual behavior against the original intent.
       The controller handles routine decisions without waiting, preserves the
       agreed result and pauses only actions that really need new input.
@@ -49,8 +56,9 @@ early and understand what actually shipped. One controller handles the work.
 
 ## Review Focus
 
-- Can a plausible substitute pass unnoticed? When the user is asleep, can
-  the team make useful progress without inventing permission or preferences?
+- Could the controller mistake a suggestion for a requirement or override a
+  real constraint? Can a plausible substitute pass unnoticed? Can the team
+  keep working overnight without inventing permission or preferences?
 
 ## Deferred Items
 
@@ -66,9 +74,11 @@ early and understand what actually shipped. One controller handles the work.
 
 ## Validation Strategy
 
-- Check generated copies and repository tests. Exercise paired scenarios with
-  fresh agents, including a simple edit, a missing comparison, a silent default,
-  overnight work and a merge handoff. Compare a PR body with a real example.
+- Check generated copies and repository tests. With fresh agents, vary only
+  whether a familiar default is an example or a requirement. Expect different
+  recommendations. Include an unresolved user preference, a simple edit, a
+  missing comparison, overnight work and a merge handoff. Compare a PR body
+  with a real example.
 
 ## Closeout
 
