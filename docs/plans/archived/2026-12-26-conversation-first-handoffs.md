@@ -93,8 +93,18 @@ The user can steer the work without reading a plan, diff or PR.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-26T17:33:16+08:00
+- Revision: 1
+- Validation: Repository checks, skill validation, fresh installs with both
+  layouts and an upgrade preserving custom skills passed. Scenario trials
+  distinguished a suggestion from a constraint, handled a simple edit without
+  questions and kept a partial ranking provisional. A visual trial exercised
+  changing the assumptions and reading the comparison without option IDs.
+- Review: Independent review found missing guidance for rewritten history and
+  an unclear boundary between candidate review and publication. Restored both
+  and checked the added comparison guidance in a passing delta review.
+- Delivered: Shorter managed instructions and skills for direct and delegated
+  work, chat decisions and handoffs, one-minute PRs and visual explanations.
+- Not Delivered: No CLI or authority changes. The trials cover selected cases
+  and do not establish how often agents will follow the guidance in practice.
 - Follow-Up Issues: NONE
