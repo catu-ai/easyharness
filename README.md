@@ -125,6 +125,12 @@ approval. You can explicitly delegate the plan decision, the merge decision
 or both for a particular task. The controller reviews each delegated step
 and explains the decision.
 
+Use `harness-execute` to resume after an interruption. If a PR has already
+merged, the agent checks the merge record and finishes any remaining
+bookkeeping with `harness land` and `harness land complete`. Refresh the
+[installed instructions and skills](#quickstart) together to retire the
+separate Land skill.
+
 At any point you can ask for a visual comparison, such as “Show me how the
 export would change.” The agent can also use `harness-explain` proactively
 when a diagram or standalone HTML page makes the choice easier to see.

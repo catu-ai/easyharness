@@ -9,7 +9,6 @@ Never turn absent checks into a hosted pass.
 
 Resolve stale, failing, conflicted or ambiguous evidence before announcing
 readiness. If a repair changes the candidate, reopen and restore coverage.
-Check for drift again before merge.
 
 ## A one-minute PR
 

@@ -35,7 +35,7 @@ Keep the separate merge decision visible when the Land skill goes away.
 
 ## Acceptance Criteria
 
-- [ ] Execute stops without merge authority. An authorized agent checks
+- [x] Execute stops without merge authority. An authorized agent checks
   the PR, reviewed candidate, CI, sync and mergeability, handles drift and
   records a verified merge before cleanup. Resuming before or after the
   record finishes once, confirms idle and distinguishes rollout status.
@@ -57,7 +57,7 @@ Keep the separate merge decision visible when the Land skill goes away.
 
 ### Step 1: Consolidate merge guidance
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Execute covers authorization, readiness, recovery and handoff.
 - Covers: Criterion 1
 - Check: Exercise the installed guidance with fresh agents on missing and

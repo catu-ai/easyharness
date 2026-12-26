@@ -114,7 +114,7 @@ func TestManagedSkillsDiffMatchesApply(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(skill, "empty file"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(filepath.Join(skills, "harness-land"), filepath.Join(skills, "former-name")); err != nil {
+	if err := os.Rename(filepath.Join(skills, "harness-explain"), filepath.Join(skills, "harness-land")); err != nil {
 		t.Fatal(err)
 	}
 	f, err := os.OpenFile(filepath.Join(skill, "SKILL.md"), os.O_APPEND|os.O_WRONLY, 0)
@@ -129,8 +129,8 @@ func TestManagedSkillsDiffMatchesApply(t *testing.T) {
 	}
 	diff := checkPreview(t, root, "skills", "install")
 	for _, want := range []string{
-		"--- /dev/null\n+++ b/.agents/skills/harness-land/",
-		"--- a/.agents/skills/former-name/SKILL.md\n+++ /dev/null",
+		"--- /dev/null\n+++ b/.agents/skills/harness-explain/",
+		"--- a/.agents/skills/harness-land/SKILL.md\n+++ /dev/null",
 		"b/.agents/skills/harness-reviewer/empty file\ndeleted file mode 100644",
 		"-old notes\n\\ No newline at end of file",
 		"-obsolete",
