@@ -1431,7 +1431,7 @@ func TestStatusCommandSurfacesRemoteHandoffObservation(t *testing.T) {
 	app := cli.New(stdout, stderr)
 	root := t.TempDir()
 	app.Getwd = func() (string, error) { return root, nil }
-	app.RunCommand = fakeCLIRefreshCommands(`"CLEAN"`, `[{"name":"Go Test","bucket":"pass","state":"SUCCESS","link":"https://ci.example/run"}]`)
+	app.RunCommand = fakeCLIRefreshCommands(`"CLEAN"`, `[{"name":"Go Test","bucket":"pass","state":"SUCCESS","link":"https://ci.example/run"}]`, "abc123", "def456")
 
 	writeArchivedPlanForCLI(t, root, "docs/plans/archived/2026-03-18-landed-plan.md")
 	if _, err := runstate.SaveCurrentPlan(root, "docs/plans/archived/2026-03-18-landed-plan.md"); err != nil {
@@ -1703,9 +1703,10 @@ func TestEvidenceRefreshCommandWritesEvidenceAndUpdatesStatus(t *testing.T) {
 	app.Now = func() time.Time {
 		return time.Date(2026, 3, 18, 6, 0, 0, 0, time.UTC)
 	}
-	app.RunCommand = fakeCLIRefreshCommands(`"CLEAN"`, `[{"name":"Go Test","bucket":"pass","state":"SUCCESS","link":"https://ci.example/run"}]`)
-
 	writeArchivedPlanForCLI(t, root, "docs/plans/archived/2026-03-18-landed-plan.md")
+	base := runGit(t, root, "rev-parse", "HEAD")
+	head := commitCLICandidate(t, root, "commit archive move")
+	app.RunCommand = fakeCLIRefreshCommands(`"CLEAN"`, `[{"name":"Go Test","bucket":"pass","state":"SUCCESS","link":"https://ci.example/run"}]`, head, base)
 	if _, err := runstate.SaveCurrentPlan(root, "docs/plans/archived/2026-03-18-landed-plan.md"); err != nil {
 		t.Fatalf("save current plan: %v", err)
 	}
@@ -1942,7 +1943,7 @@ func TestEvidenceRefreshCommandMapsNonSuccessRemoteStates(t *testing.T) {
 			app := cli.New(stdout, stderr)
 			root := t.TempDir()
 			app.Getwd = func() (string, error) { return root, nil }
-			app.RunCommand = fakeCLIRefreshCommands(tt.mergeState, tt.checks)
+			app.RunCommand = fakeCLIRefreshCommands(tt.mergeState, tt.checks, "abc123", "def456")
 
 			writeArchivedPlanForCLI(t, root, "docs/plans/archived/2026-03-18-landed-plan.md")
 			if _, err := runstate.SaveCurrentPlan(root, "docs/plans/archived/2026-03-18-landed-plan.md"); err != nil {
@@ -2534,7 +2535,7 @@ func seedMergeReadyEvidenceForCLI(t *testing.T, root string) {
 	}
 }
 
-func fakeCLIRefreshCommands(mergeStateJSON, checksJSON string) remote.CommandRunner {
+func fakeCLIRefreshCommands(mergeStateJSON, checksJSON, head, base string) remote.CommandRunner {
 	mergeableJSON := `"MERGEABLE"`
 	if strings.Contains(mergeStateJSON, "DIRTY") {
 		mergeableJSON = `"CONFLICTING"`
@@ -2550,9 +2551,9 @@ func fakeCLIRefreshCommands(mergeStateJSON, checksJSON string) remote.CommandRun
 				"mergeable":` + mergeableJSON + `,
 				"reviewDecision":"APPROVED",
 				"headRefName":"codex/test",
-				"headRefOid":"abc123",
+				"headRefOid":"` + head + `",
 				"baseRefName":"main",
-				"baseRefOid":"def456"
+				"baseRefOid":"` + base + `"
 			}`}
 		}
 		if len(args) >= 3 && args[0] == "pr" && args[1] == "checks" {

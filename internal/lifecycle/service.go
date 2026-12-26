@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -918,24 +919,14 @@ func EvaluateArchivedReviewCoverage(workdir, planStem string, doc *plan.Document
 	return evaluateArchivedReviewCoverage(workdir, planStem, doc, state, "", "")
 }
 
-// EvaluatePublishedReviewCoverage verifies the immutable published candidate
-// rather than the current checkout. This is the recovery path after squash or
-// rebase merge moves the worktree to a landed commit that cannot descend from
-// the reviewed feature head.
-func EvaluatePublishedReviewCoverage(workdir, planStem string, doc *plan.Document, state *runstate.State) []CommandError {
-	publish, err := evidence.LoadLatestPublish(workdir, planStem, runstate.CurrentRevision(state))
-	if err != nil {
-		return []CommandError{{Path: "evidence.publish", Message: err.Error()}}
-	}
+// EvaluatePublishedReviewCoverage checks the same recorded candidate before
+// and after merge, even when the checkout has moved to a squash commit.
+func EvaluatePublishedReviewCoverage(workdir, planStem string, doc *plan.Document, state *runstate.State, publish *evidence.PublishRecord, syncRecord *evidence.SyncRecord) []CommandError {
 	if publish == nil {
 		return EvaluateArchivedReviewCoverage(workdir, planStem, doc, state)
 	}
 	publishedRevision := strings.TrimSpace(publish.Commit)
 	baseRevision := ""
-	syncRecord, err := evidence.LoadLatestSync(workdir, planStem, runstate.CurrentRevision(state))
-	if err != nil {
-		return []CommandError{{Path: "evidence.sync", Message: err.Error()}}
-	}
 	if syncRecord != nil && syncRecord.Status == "fresh" {
 		if err := validateSyncCandidateIdentity(publish, syncRecord); err != nil {
 			return []CommandError{{Path: "evidence.sync", Message: err.Error()}}
@@ -995,6 +986,9 @@ func evaluateArchivedReviewCoverage(workdir, planStem string, doc *plan.Document
 		validationErr = reviewcoverage.ValidateArchivedCandidateAgainstBase(workdir, doc.Path, chain, baseRevision)
 	} else {
 		validationErr = reviewcoverage.ValidateArchivedCandidate(workdir, doc.Path, chain)
+	}
+	if errors.Is(validationErr, reviewcoverage.ErrCommitUnavailable) {
+		return []CommandError{{Path: "review.commit", Message: validationErr.Error()}}
 	}
 	if validationErr != nil {
 		return []CommandError{{Path: "review.coverage", Message: validationErr.Error()}}
@@ -1080,7 +1074,11 @@ func (s Service) landReadinessIssues(planStem string, doc *plan.Document, state 
 	if err != nil {
 		return []CommandError{{Path: "evidence.publish", Message: err.Error()}}
 	}
-	issues := EvaluatePublishedReviewCoverage(s.Workdir, planStem, doc, state)
+	syncRecord, err := evidence.LoadLatestSync(s.Workdir, planStem, runstate.CurrentRevision(state))
+	if err != nil {
+		return []CommandError{{Path: "evidence.sync", Message: err.Error()}}
+	}
+	issues := EvaluatePublishedReviewCoverage(s.Workdir, planStem, doc, state, publish, syncRecord)
 	if publish == nil || publish.Status != "recorded" || strings.TrimSpace(publish.PRURL) == "" {
 		issues = append(issues, CommandError{
 			Path:    "evidence.publish",
@@ -1104,10 +1102,6 @@ func (s Service) landReadinessIssues(planStem string, doc *plan.Document, state 
 		})
 	}
 
-	syncRecord, err := evidence.LoadLatestSync(s.Workdir, planStem, runstate.CurrentRevision(state))
-	if err != nil {
-		return []CommandError{{Path: "evidence.sync", Message: err.Error()}}
-	}
 	if syncRecord == nil || (syncRecord.Status != "fresh" && syncRecord.Status != "not_applied") {
 		issues = append(issues, CommandError{
 			Path:    "evidence.sync",

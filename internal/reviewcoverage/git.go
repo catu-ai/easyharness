@@ -2,6 +2,7 @@ package reviewcoverage
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -37,17 +38,20 @@ func CaptureCandidate(workdir string) (Candidate, error) {
 	return Candidate{HeadSHA: head}, nil
 }
 
+// ErrCommitUnavailable distinguishes missing history from a change to review.
+var ErrCommitUnavailable = errors.New("commit unavailable locally")
+
 // ResolveCommit returns the canonical commit object for a revision expression.
 func ResolveCommit(workdir, revision string) (string, error) {
 	resolved, err := gitOutput(workdir, "rev-parse", "--verify", strings.TrimSpace(revision)+"^{commit}")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrCommitUnavailable, err)
 	}
 	return strings.TrimSpace(resolved), nil
 }
 
 func IsAncestor(workdir, ancestor, descendant string) (bool, error) {
-	cmd := exec.Command("git", "-C", workdir, "merge-base", "--is-ancestor", ancestor, descendant)
+	cmd := gitRead(workdir, "merge-base", "--is-ancestor", ancestor, descendant)
 	err := cmd.Run()
 	if err == nil {
 		return true, nil
@@ -66,8 +70,15 @@ func gitOutput(workdir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(data)), nil
 }
 
-func gitBytes(workdir string, args ...string) ([]byte, error) {
+func gitRead(workdir string, args ...string) *exec.Cmd {
 	cmd := exec.Command("git", append([]string{"-C", workdir}, args...)...)
+	// Status must not update the index or fetch missing objects in a partial clone.
+	cmd.Env = append(cmd.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1")
+	return cmd
+}
+
+func gitBytes(workdir string, args ...string) ([]byte, error) {
+	cmd := gitRead(workdir, args...)
 	data, err := cmd.CombinedOutput()
 	if err != nil {
 		message := strings.TrimSpace(string(data))

@@ -788,9 +788,7 @@ func TestStatusRemoteAssessmentInvalidatesReadyClosedPR(t *testing.T) {
 	if result := svc.Submit("ci", []byte(`{"status":"success","provider":"github-actions"}`)); !result.OK {
 		t.Fatalf("ci evidence: %#v", result)
 	}
-	if result := svc.Submit("sync", []byte(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"def456","head_commit":"abc123","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
-		t.Fatalf("sync evidence: %#v", result)
-	}
+	submitCurrentStatusSync(t, root)
 
 	result := status.Service{
 		Workdir:       root,
@@ -928,9 +926,7 @@ func TestStatusAwaitMergeIncludesRemoteHandoffWarningsWithoutRegressingNode(t *t
 	if result := svc.Submit("ci", []byte(`{"status":"success","provider":"github-actions"}`)); !result.OK {
 		t.Fatalf("ci evidence: %#v", result)
 	}
-	if result := svc.Submit("sync", []byte(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"def456","head_commit":"abc123","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
-		t.Fatalf("sync evidence: %#v", result)
-	}
+	submitCurrentStatusSync(t, root)
 
 	result := status.Service{
 		Workdir:       root,
@@ -1063,9 +1059,7 @@ func TestStatusArchivedPlanReadyForAwaitMerge(t *testing.T) {
 	if result := svc.Submit("ci", []byte(`{"status":"not_applied","reason":"repository has no hosted CI in this test"}`)); !result.OK {
 		t.Fatalf("ci evidence: %#v", result)
 	}
-	if result := svc.Submit("sync", []byte(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"def456","head_commit":"abc123","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
-		t.Fatalf("sync evidence: %#v", result)
-	}
+	submitCurrentStatusSync(t, root)
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if result.State.CurrentNode != "execution/finalize/await_merge" {
@@ -1087,7 +1081,6 @@ func TestStatusPostArchiveProductCommitCannotReachAwaitMerge(t *testing.T) {
 	})
 	writeCurrentPlan(t, root, archivedRelPath)
 	prepareReviewedArchivedStatusCandidate(t, root, archivedRelPath)
-	commitStatusCandidate(t, root, "archive reviewed plan")
 	if err := os.WriteFile(filepath.Join(root, "product.go"), []byte("package product\n\nconst Unreviewed = true\n"), 0o644); err != nil {
 		t.Fatalf("write post-archive product change: %v", err)
 	}
@@ -1100,9 +1093,7 @@ func TestStatusPostArchiveProductCommitCannotReachAwaitMerge(t *testing.T) {
 	if result := svc.Submit("ci", []byte(`{"status":"success","provider":"github-actions"}`)); !result.OK {
 		t.Fatalf("ci evidence: %#v", result)
 	}
-	if result := svc.Submit("sync", []byte(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"def456","head_commit":"abc123","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
-		t.Fatalf("sync evidence: %#v", result)
-	}
+	submitCurrentStatusSync(t, root)
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if result.State.CurrentNode != "execution/finalize/publish" {
@@ -1136,9 +1127,7 @@ func TestStatusArchivedPlanReadyForAwaitMergeFromEvidenceArtifacts(t *testing.T)
 	if result := svc.Submit("ci", []byte(`{"status":"success","provider":"github-actions"}`)); !result.OK {
 		t.Fatalf("ci evidence: %#v", result)
 	}
-	if result := svc.Submit("sync", []byte(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"def456","head_commit":"abc123","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
-		t.Fatalf("sync evidence: %#v", result)
-	}
+	submitCurrentStatusSync(t, root)
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if result.State.CurrentNode != "execution/finalize/await_merge" {
@@ -1151,6 +1140,33 @@ func TestStatusArchivedPlanReadyForAwaitMergeFromEvidenceArtifacts(t *testing.T)
 		t.Fatalf("expected plan artifact in status, got %#v", result.Artifacts)
 	}
 	assertStateJSONLacksKeys(t, root, "2026-03-18-status-plan", "latest_publish", "latest_ci", "latest_evidence")
+}
+
+func TestStatusKeepsLocalChangesOutOfMergeHandoff(t *testing.T) {
+	root := t.TempDir()
+	const archived = "docs/plans/archived/2026-03-18-status-plan.md"
+	writePlan(t, root, archived, func(content string) string { return completeAllSteps(content, true) })
+	prepareReviewedArchivedStatusCandidate(t, root, archived)
+	svc := evidence.Service{Workdir: root}
+	if result := svc.Submit("publish", []byte(`{"status":"recorded","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`)); !result.OK {
+		t.Fatalf("publish evidence: %#v", result)
+	}
+	if result := svc.Submit("ci", []byte(`{"status":"success","provider":"manual"}`)); !result.OK {
+		t.Fatalf("CI evidence: %#v", result)
+	}
+	submitCurrentStatusSync(t, root)
+	if err := os.WriteFile(filepath.Join(root, "unpublished.go"), []byte("package product\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, committed := range []bool{false, true} {
+		if committed {
+			commitStatusCandidate(t, root, "unpublished local edit")
+		}
+		result := status.Service{Workdir: root}.Snapshot()
+		if result.State.CurrentNode != "execution/finalize/publish" || len(result.Blockers) != 1 || result.Blockers[0].Path != "review.worktree" {
+			t.Fatalf("local changes (committed=%t) should block handoff: %#v", committed, result)
+		}
+	}
 }
 
 func TestStatusArchivedPlanIgnoresOlderRevisionEvidenceArtifacts(t *testing.T) {
@@ -2340,6 +2356,20 @@ func prepareReviewedArchivedStatusCandidate(t *testing.T, root, archivedRelPath 
 		t.Fatalf("mechanically archive reviewed status plan: %v", err)
 	}
 	writeCurrentPlan(t, root, archivedRelPath)
+	commitStatusCandidate(t, root, "archive reviewed plan")
+}
+
+func submitCurrentStatusSync(t *testing.T, root string) {
+	t.Helper()
+	out, err := exec.Command("git", "-C", root, "rev-parse", "HEAD^", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("resolve sync commits: %v", err)
+	}
+	commits := strings.Fields(string(out))
+	input := fmt.Sprintf(`{"status":"fresh","base_ref":"main","head_ref":"codex/test","base_commit":"%s","head_commit":"%s","pr_url":"https://github.com/catu-ai/easyharness/pull/13"}`, commits[0], commits[1])
+	if result := (evidence.Service{Workdir: root}).Submit("sync", []byte(input)); !result.OK {
+		t.Fatalf("sync evidence: %#v", result)
+	}
 }
 
 func commitStatusCandidate(t *testing.T, root, message string) {
