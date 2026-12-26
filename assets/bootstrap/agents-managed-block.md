@@ -22,12 +22,16 @@ The approved plan takes precedence over skills in `.agents/skills/`.
 - `harness-plan` to clarify a goal in chat or propose tracked work.
   Record explicit plan approval with `harness plan approve --by human`.
 - `harness-execute` to implement, publish, verify and resume after a merge.
-  Merge only with separate approval. Before archive an independent
-  reviewer uses `harness-reviewer` and submits its own judgment.
+  Before archive an independent reviewer uses `harness-reviewer` and
+  submits its own judgment.
 - `harness-explain` whenever a visual would help.
 
-Plan and merge each require human authorization. Honor explicit delegation
-within scope. A request or silence alone grants neither. While the user is
-away pause only affected actions for material changes, missing authority or
-real blockers. Keep tracked code and docs in English. Store disposable work
-under the path reported by `harness repo config get paths.local_runtime`.
+Check human authorization for plans and merges separately. The user can
+explicitly delegate both at once for defined work. A task request, role
+title or silence alone grants neither. Approval to implement a specific
+proposal carries over to matching plans. Asking a controller to dispatch
+that work delegates those plan decisions. Pause only affected actions
+for material changes, missing authority or real blockers.
+
+Keep tracked code and docs in English. Store disposable work under the
+path reported by `harness repo config get paths.local_runtime`.
