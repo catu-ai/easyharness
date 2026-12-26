@@ -7,8 +7,9 @@ README.
 
 ## Local Harness Setup
 
-Use the development installer to build a repo-local binary and expose
-`harness` as a direct command:
+Use the Go toolchain recorded in `go.mod`, currently `go 1.25.0`. Run
+`go build ./...` to check the build, or use the development installer to
+build a repo-local binary and expose `harness` as a direct command.
 
 ```bash
 scripts/install-dev-harness
@@ -16,7 +17,6 @@ scripts/install-dev-harness
 
 By default the installer:
 
-- installs frontend dependencies and rebuilds the embedded UI assets
 - builds the binary at `.local/bin/harness`
 - installs a small worktree-aware `harness` wrapper in a user-local bin dir
 - uses `~/.local/bin` by default
@@ -62,25 +62,6 @@ include extra debug-oriented fields such as the resolved binary `path`.
 After changing Go CLI code, rerun `scripts/install-dev-harness` so the direct
 `harness` command stays in sync with the working tree.
 
-Contributors should use the Go toolchain recorded in `go.mod`, which is
-currently `go 1.25.0`.
-
-Contributors should use Node.js 22 for repo-level UI and release validation.
-The root `.nvmrc` records that expected major version for `nvm` users:
-
-```bash
-nvm install
-nvm use
-```
-
-Use Corepack so `pnpm` resolves from the `packageManager` pin in
-`web/package.json`, currently `pnpm@10.32.1`, before rerunning the embedded UI
-build or development installer:
-
-```bash
-corepack enable
-```
-
 ## Validation
 
 For routine local development validation, run:
@@ -89,10 +70,9 @@ For routine local development validation, run:
 scripts/validate
 ```
 
-That profile builds the embedded UI assets and then runs the default Go suite:
-package tests, ordinary smoke coverage, release script/namespace checks, E2E
-tests, and resilience tests. It does not run installer or release archive
-smoke tests that require explicit release-readiness coverage.
+This runs `go test ./...`, including package tests, ordinary smoke tests,
+release script and namespace checks, end-to-end workflows, and resilience
+tests.
 
 For release-ready validation, including `VERSION` PRs and any release PR before
 merge, run:
@@ -103,58 +83,6 @@ scripts/validate-release
 
 That profile includes ordinary development validation and then runs the
 purpose-tagged installer and release archive smoke suites.
-
-## UI Development
-
-When changing the embedded UI shell under `web/`, rebuild the production UI
-assets before relying on `harness ui` or rerunning Go builds/tests that embed
-the UI. The supported one-shot path is:
-
-```bash
-scripts/build-embedded-ui
-```
-
-That helper runs `pnpm --dir web install --frozen-lockfile` and
-`pnpm --dir web build` for you. `scripts/install-dev-harness` also runs the
-same helper before rebuilding the repo-local binary.
-
-If you want to run the frontend commands directly, the underlying steps are:
-
-```bash
-pnpm --dir web install
-pnpm --dir web build
-```
-
-For browser-level validation of the embedded shell, use the repo helper scripts
-that drive the local UI through the bundled Playwright wrapper:
-
-```bash
-scripts/ui-playwright-smoke
-scripts/ui-playwright-review-smoke
-```
-
-Use `scripts/ui-playwright-smoke` for the general shell, rail, and archived-plan
-browser path. Use `scripts/ui-playwright-review-smoke` whenever the `Review`
-page changes, or when you want the populated round-browser validation that
-exercises active-plan review data, degraded review artifacts, and review-only
-states such as empty active plans.
-
-For frontend development against the live backend, run the bundled backend dev
-command in one terminal so Vite's default `/api` proxy has a live target on
-`127.0.0.1:4310`, then start Vite in a second terminal:
-
-```bash
-pnpm --dir web dev:harness
-pnpm --dir web dev
-```
-
-Or point Vite at the actual `harness ui` URL explicitly when you prefer the
-CLI default auto-selected port:
-
-```bash
-harness ui --no-open
-HARNESS_UI_API_TARGET=http://127.0.0.1:<actual-port> pnpm --dir web dev
-```
 
 ## Bootstrap Asset Editing
 

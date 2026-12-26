@@ -74,22 +74,6 @@ jobs:
           go-version-file: dist/release-source/go.mod
           cache: true
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v5
-        with:
-          version: 10.32.1
-          run_install: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: pnpm
-          cache-dependency-path: dist/release-source/web/pnpm-lock.yaml
-
-      - name: Enable Corepack
-        run: corepack enable
-
       - name: Run publish validation
         env:
           EASYHARNESS_HOMEBREW_TAP_TOKEN: ""
@@ -192,12 +176,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v5
-        with:
-          version: 10.32.1
-          run_install: false
 
       - name: Run Homebrew tap smoke
         env:

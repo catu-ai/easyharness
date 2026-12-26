@@ -13,7 +13,7 @@ func TestLoadFileParsesCurrentStepAndDeferredItems(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "docs/plans/active/2026-03-18-status-smoke-plan.md")
 	content := mustRenderTemplate(t, "Status Smoke Plan")
-	content = strings.Replace(content, "- None.", "- `harness ui` remains deferred.", 1)
+	content = strings.Replace(content, "- None.", "- Bulk import remains deferred.", 1)
 	writeFile(t, path, content)
 
 	doc, err := plan.LoadFile(path)

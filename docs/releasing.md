@@ -149,11 +149,7 @@ The formula name remains `easyharness`, while the installed binary remains
 
 ## Contributor Baseline
 
-Release and CI jobs use the Go version recorded in `go.mod`, which is currently
-`go 1.25.0`. They also use Node.js 22, matching the root `.nvmrc`, and
-explicitly install the pinned pnpm version used to build embedded UI assets
-before Go tests and release packaging consume them. Ordinary CI uses
-`scripts/validate` for the development validation profile. `VERSION` and
-release PRs use `scripts/validate-release` before merge. The post-merge
-`Release` workflow reruns publish validation from the packaged source tree, but
-that workflow is not a substitute for release-ready PR validation.
+Release and CI jobs use the Go version recorded in `go.mod`, currently
+`go 1.25.0`. Ordinary CI runs `scripts/validate`. For `VERSION` and release
+PRs, run `scripts/validate-release` before merge. The post-merge `Release`
+workflow reruns `scripts/validate` from the tagged source tree.

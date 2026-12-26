@@ -44,8 +44,6 @@ The current command surface is:
 - `harness evidence refresh`
 - `harness status [--plan <subplan-id-or-path>]`
 - `harness help [topic ...]`
-- `harness dashboard`
-- `harness ui`
 - `harness review start [--full]`
 - `harness review submit --round <round-id> --by <reviewer> [--input <path>]`
 - `harness review abort --round <round-id>`
@@ -87,10 +85,6 @@ default to markdown or plain text instead of the JSON envelope.
 `harness --version` is a JSON-first exception: it returns machine-readable
 binary identity data, but it does not use the shared workflow-state envelope
 because it is a binary probe rather than a workflow-state command.
-
-`harness dashboard` and `harness ui` are plain-text exceptions because they
-start the local read-only UI server rather than returning a workflow-state
-JSON envelope.
 
 `harness help [topic ...]` is a plain-text exception because it renders
 agent-facing product guidance rather than workflow state. Its topic contract
@@ -137,24 +131,18 @@ interrupted or overlapping writes.
 
 ### Snapshot Reads and Checkpoint Settle
 
-Read-model services are side-effect-free snapshots as defined in
-[State Model](./state-model.md). They must not create mutation locks, rewrite
-workflow state, append timeline events, or refresh the watchlist merely because
-a UI/API/dashboard resource was polled.
+The status resolver reads a snapshot as defined in
+[State Model](./state-model.md). It must not create or acquire mutation locks
+or change workflow state.
 
-The CLI command boundary may add extra checkpoint behavior on top of a pure
-snapshot. `harness status` is the primary agent-facing checkpoint, so it may
-wait briefly for a currently held state mutation lock to release before
-resolving and returning the snapshot. If the lock remains held after the
-bounded wait, `harness status` should return a clear contention result instead
-of reading a likely in-flight state.
+Before calling the resolver, `harness status` may wait briefly for a held
+state mutation lock to release. If the lock remains held after the bounded
+wait, the command should report contention and skip the snapshot.
 
 The status settle check must be passive and non-destructive. It must not create
 `.state-mutation.lock` when the file is absent, must not use the ordinary
 mutation-lock acquisition helper as its probe, and must not hold any mutation
-lock while resolving the status snapshot. After the bounded settle check
-completes, `harness status` should call the same pure snapshot resolver used by
-UI/API read surfaces.
+lock while resolving the status snapshot.
 
 This wait rule does not apply to ordinary mutation commands. Commands that
 mutate workflow state should continue to fail fast on mutation-lock contention
@@ -361,77 +349,6 @@ Recommended next action:
 - open the target instructions file or skills directory to review the installed
   contract
 
-### `harness dashboard`
-
-Purpose:
-
-- start the local read-only harness dashboard home for the current machine
-
-Contract:
-
-- keep the UI read-only; it must not mutate harness state or trigger workflow
-  commands directly in the first slice
-- serve a self-contained local web application from the `harness` binary
-  rather than requiring a separate frontend runtime at execution time
-- support a small local-server flag surface:
-  - `--host`
-  - `--port`
-  - `--no-open`
-- default to binding a local interface and opening the browser automatically
-  unless `--no-open` is set
-- expose a resource-first read-only API surface for the embedded app instead
-  of introducing a second hidden product-only state store
-- open `/dashboard` as the canonical home route
-- render the machine-local watchlist as one dashboard-owned surface and route
-  workspace detail under `/workspace/<workspace_key>/...`
-- guarantee the existing single-plan experience only; coordinated root and
-  subplan visualization is explicitly unsupported and deferred
-
-Recommended next action:
-
-- open the local dashboard in a browser and inspect watched workspaces
-- use `--no-open` or a fixed `--port` when debugging or automating the local
-  server
-
-### `harness ui`
-
-Purpose:
-
-- start the local read-only harness UI for the current repository through the
-  dashboard-owned route family
-
-Contract:
-
-- keep the UI read-only; it must not mutate tracked workflow state or trigger
-  workflow commands directly in the first slice
-- support the same small local-server flag surface as `harness dashboard`:
-  - `--host`
-  - `--port`
-  - `--no-open`
-- default to binding a local interface and opening the browser automatically
-  unless `--no-open` is set
-- retain `harness ui` as a quiet compatibility entrypoint in the first
-  dashboard slice instead of printing a deprecation warning immediately
-- touch the current workdir into the machine-local watchlist before opening
-  the matching `/workspace/<workspace_key>/status` route so the dashboard-owned
-  workspace detail surface remains canonical
-- render the current worktree's harness state through the same UI family as
-  `harness dashboard`; it must not fork a competing interpretation of workflow
-  state from the CLI
-- expose `Status`, `Review`, and `Timeline` through real read-only resources
-- keep timeline data grounded in command-owned runtime artifacts rather than
-  reconstructing history from ad hoc client-side state
-- guarantee the existing single-plan experience only; coordinated root and
-  subplan visualization, selection, and mutation are explicitly unsupported
-  and deferred to future UI work
-
-Recommended next action:
-
-- open the local UI in a browser and inspect the current workspace `Status`
-  view
-- use `--no-open` or a fixed `--port` when debugging or automating the local
-  server
-
 ### `harness plan template`
 
 Purpose:
@@ -566,9 +483,7 @@ Contract:
   lifecycle; do not create child-specific finalize nodes
 - return pure v0.2 JSON centered on `state.current_node`, selected `facts`,
   `artifacts`, `summary`, and `next_actions`
-- keep the underlying status snapshot read-only: the snapshot resolver must
-  not acquire mutation locks, rewrite `state.json`, append timeline events, or
-  touch watchlist recency
+- resolve the snapshot without acquiring mutation locks or writing local files
 - never emit legacy v0.1 fields such as `lifecycle`, `step_state`, or
   `handoff_state`
 - surface review findings as a concrete finalize-repair signal rather than
@@ -760,8 +675,7 @@ Contract:
   historical evidence
 - mark the round's reviewer assignment `aborted` with a timestamp, clear only
   `active_review_round`, and preserve `finalize_coverage` unchanged
-- record the abort in the plan timeline and roll back ledger and state together
-  if any part of the transaction fails
+- roll back the ledger and state together if the abort transaction fails
 - return `harness review start` as the next action; replacement start chooses a
   linked delta only when ancestry and repair references remain valid, otherwise
   it establishes a full root

@@ -35,7 +35,7 @@ func TestReleaseDocsPresentStableOnboardingSurface(t *testing.T) {
 	normalizedDevelopment := strings.Join(strings.Fields(development), " ")
 	support.RequireContains(t, normalizedDevelopment, "stable `harness` installation to already be available on `PATH`")
 	support.RequireContains(t, normalizedDevelopment, "Homebrew install shown in the root")
-	support.RequireContains(t, development, "bundled Playwright wrapper")
+	support.RequireContains(t, development, "scripts/install-dev-harness")
 	support.RequireContains(t, development, "scripts/validate")
 	support.RequireContains(t, development, "scripts/validate-release")
 	if strings.Contains(development, "--global") {

@@ -26,14 +26,8 @@ var saveState = runstate.SaveState
 var writeJSON = writeJSONFile
 
 type Service struct {
-	Workdir            string
-	Now                func() time.Time
-	AfterStart         func(StartResult) error
-	AfterSubmit        func(SubmitResult) error
-	AfterAbort         func(AbortResult) error
-	AfterStartSuccess  func(StartResult)
-	AfterSubmitSuccess func(SubmitResult)
-	AfterAbortSuccess  func(AbortResult)
+	Workdir string
+	Now     func() time.Time
 }
 
 type StartOptions = contracts.ReviewStartOptions
@@ -341,9 +335,7 @@ func (s Service) Start(options StartOptions) StartResult {
 		}
 	}
 
-	_ = doc
-
-	return s.finalizeStart(StartResult{
+	return StartResult{
 		OK:      true,
 		Command: "review start",
 		Summary: fmt.Sprintf("Created %s review round %q.", spec.Kind, roundID),
@@ -360,13 +352,7 @@ func (s Service) Start(options StartOptions) StartResult {
 				Description: "Launch the returned integrated reviewer. Its single submission completes the review round and records the decision.",
 			},
 		},
-	}, func() []CommandError {
-		issues := restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)
-		if err := os.RemoveAll(roundDir); err != nil && !os.IsNotExist(err) {
-			issues = append(issues, CommandError{Path: "review.round", Message: sanitizedRollbackMessage("review round artifacts", err)})
-		}
-		return issues
-	})
+	}
 }
 
 func coordinatedReviewReadinessErrors(pkg *plan.CoordinatedPackage, state *runstate.State) []CommandError {
@@ -542,18 +528,6 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 			Errors:  issues,
 		}
 	}
-	originalState, statePath, err := runstate.LoadState(s.Workdir, planStem)
-	if err != nil {
-		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
-		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, previousSubmission, previousSubmissionExists, "review.submission")...)
-		return SubmitResult{OK: false, Command: "review submit", Summary: "Unable to snapshot local harness state before completing review.", Errors: append([]CommandError{{Path: "state", Message: sanitizedReadMessage("local harness state", err)}}, issues...)}
-	}
-	previousAggregate, previousAggregateExists, err := readFileIfExists(manifest.Aggregate)
-	if err != nil {
-		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
-		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, previousSubmission, previousSubmissionExists, "review.submission")...)
-		return SubmitResult{OK: false, Command: "review submit", Summary: "Unable to snapshot the review decision before completing review.", Errors: append([]CommandError{{Path: "review.decision", Message: sanitizedReadMessage("the review decision", err)}}, issues...)}
-	}
 	completion := s.completeRoundLocked(roundID, planStem)
 	if !completion.OK || completion.Review == nil {
 		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
@@ -561,7 +535,7 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 		return SubmitResult{OK: false, Command: "review submit", Summary: completion.Summary, Errors: append(completion.Errors, issues...)}
 	}
 
-	return s.finalizeSubmit(SubmitResult{
+	return SubmitResult{
 		OK:      true,
 		Command: "review submit",
 		Summary: fmt.Sprintf("Recorded the integrated reviewer submission for review round %q.", roundID),
@@ -577,13 +551,7 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 				Description: "Report the completed review decision to the controller and end the reviewer thread.",
 			},
 		},
-	}, func() []CommandError {
-		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "ledger")
-		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, previousSubmission, previousSubmissionExists, "submission")...)
-		issues = append(issues, restoreJSONFileSnapshot(manifest.Aggregate, previousAggregate, previousAggregateExists, "review.decision")...)
-		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
-		return issues
-	})
+	}
 }
 
 func (s Service) Abort(roundID string) AbortResult {
@@ -599,7 +567,7 @@ func (s Service) Abort(roundID string) AbortResult {
 	defer locks.release()
 
 	roundID = strings.TrimSpace(roundID)
-	_, _, planStem, relPlanPath, state, statePath, errResult := s.loadCurrentExecutingPlan(locks.PlanPath)
+	_, _, planStem, relPlanPath, state, _, errResult := s.loadCurrentExecutingPlan(locks.PlanPath)
 	if errResult != nil {
 		return AbortResult{
 			OK:      false,
@@ -694,7 +662,6 @@ func (s Service) Abort(roundID string) AbortResult {
 			Errors:  []CommandError{{Path: "review.assignments", Message: sanitizedReadMessage("reviewer assignment state", err)}},
 		}
 	}
-	originalState := cloneState(state)
 	abortedAt := s.now().Format(time.RFC3339)
 	for index := range ledger.Assignments {
 		ledger.Assignments[index].Status = "aborted"
@@ -710,8 +677,7 @@ func (s Service) Abort(roundID string) AbortResult {
 		}
 	}
 	state.ActiveReviewRound = nil
-	statePath, err = saveState(s.Workdir, planStem, state)
-	if err != nil {
+	if _, err := saveState(s.Workdir, planStem, state); err != nil {
 		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
 		return AbortResult{
 			OK:      false,
@@ -721,7 +687,7 @@ func (s Service) Abort(roundID string) AbortResult {
 		}
 	}
 
-	return s.finalizeAbort(AbortResult{
+	return AbortResult{
 		OK:      true,
 		Command: "review abort",
 		Summary: fmt.Sprintf("Aborted unfinished review round %q.", roundID),
@@ -735,11 +701,7 @@ func (s Service) Abort(roundID string) AbortResult {
 			Command:     strPtr("harness review start"),
 			Description: "Start a replacement review; Harness will select a valid linked delta or full boundary without editing local state.",
 		}},
-	}, func() []CommandError {
-		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
-		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
-		return issues
-	})
+	}
 }
 
 func (s Service) completeRoundLocked(roundID, planStem string) completionResult {
@@ -1545,81 +1507,6 @@ func aggregateWorkflowScope(manifest *Manifest) string {
 		return "Finalize repair"
 	}
 	return "Finalize"
-}
-
-func (s Service) finalizeStart(result StartResult, rollback func() []CommandError) StartResult {
-	if !result.OK || s.AfterStart == nil {
-		if result.OK && s.AfterStartSuccess != nil {
-			s.AfterStartSuccess(result)
-		}
-		return result
-	}
-	if err := s.AfterStart(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: "Unable to record the review timeline event."}}
-		if rollback != nil {
-			issues = append(issues, rollback()...)
-		}
-		return StartResult{
-			OK:      false,
-			Command: result.Command,
-			Summary: "Unable to record the timeline event for the successful command result.",
-			Errors:  issues,
-		}
-	}
-	if s.AfterStartSuccess != nil {
-		s.AfterStartSuccess(result)
-	}
-	return result
-}
-
-func (s Service) finalizeSubmit(result SubmitResult, rollback func() []CommandError) SubmitResult {
-	if !result.OK || s.AfterSubmit == nil {
-		if result.OK && s.AfterSubmitSuccess != nil {
-			s.AfterSubmitSuccess(result)
-		}
-		return result
-	}
-	if err := s.AfterSubmit(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: "Unable to record the review timeline event."}}
-		if rollback != nil {
-			issues = append(issues, rollback()...)
-		}
-		return SubmitResult{
-			OK:      false,
-			Command: result.Command,
-			Summary: "Unable to record the timeline event for the successful command result.",
-			Errors:  issues,
-		}
-	}
-	if s.AfterSubmitSuccess != nil {
-		s.AfterSubmitSuccess(result)
-	}
-	return result
-}
-
-func (s Service) finalizeAbort(result AbortResult, rollback func() []CommandError) AbortResult {
-	if !result.OK || s.AfterAbort == nil {
-		if result.OK && s.AfterAbortSuccess != nil {
-			s.AfterAbortSuccess(result)
-		}
-		return result
-	}
-	if err := s.AfterAbort(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: "Unable to record the review timeline event."}}
-		if rollback != nil {
-			issues = append(issues, rollback()...)
-		}
-		return AbortResult{
-			OK:      false,
-			Command: result.Command,
-			Summary: "Unable to record the timeline event for the successful command result.",
-			Errors:  issues,
-		}
-	}
-	if s.AfterAbortSuccess != nil {
-		s.AfterAbortSuccess(result)
-	}
-	return result
 }
 
 func cloneState(state *runstate.State) *runstate.State {

@@ -60,17 +60,6 @@ func SaveLandedPlan(workdir, planPath, landedAt string) (string, error) {
 	})
 }
 
-func WriteCurrentPlan(workdir string, current *CurrentPlan) (string, error) {
-	path := CurrentPlanPath(workdir)
-	if current == nil {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-		return path, nil
-	}
-	return saveCurrentPlan(workdir, *current)
-}
-
 func saveCurrentPlan(workdir string, current CurrentPlan) (string, error) {
 	path := CurrentPlanPath(workdir)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -151,13 +140,16 @@ func WaitForStateMutationLockRelease(workdir, planStem string, timeout, pollInte
 	}
 }
 
-func AcquireTimelineMutationLock(workdir, planStem string) (func(), error) {
-	return acquirePlanFileLock(workdir, planStem, ".timeline-mutation.lock",
-		fmt.Sprintf("another command is already appending timeline events for plan %q; retry after it finishes", planStem))
-}
-
 func writeJSONAtomic(path string, data []byte, perm os.FileMode) (err error) {
 	dir := filepath.Dir(path)
+	// A directory can permit rename but deny the read handle needed for sync.
+	// Acquire that handle before replacing any existing state.
+	dirFile, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer dirFile.Close()
+
 	tempFile, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
@@ -187,15 +179,7 @@ func writeJSONAtomic(path string, data []byte, perm os.FileMode) (err error) {
 		return err
 	}
 
-	dirFile, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer dirFile.Close()
-	if err := dirFile.Sync(); err != nil {
-		return err
-	}
-	return nil
+	return dirFile.Sync()
 }
 
 func acquirePlanFileLock(workdir, planStem, lockFileName, contentionMessage string) (func(), error) {
@@ -273,10 +257,6 @@ func ReviewRoundDir(workdir, planStem, roundID string) string {
 
 func EvidenceKindDir(workdir, planStem, kind string) string {
 	return PlanRuntimePath(workdir, planStem, "evidence", kind)
-}
-
-func TimelineEventsPath(workdir, planStem string) string {
-	return PlanRuntimePath(workdir, planStem, "events.jsonl")
 }
 
 func LightweightArchivedPlansDir(workdir string) string {

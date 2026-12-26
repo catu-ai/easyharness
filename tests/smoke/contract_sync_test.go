@@ -1,10 +1,7 @@
 package smoke_test
 
 import (
-	"bytes"
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,30 +20,25 @@ func TestSyncContractArtifactsCheckPassesForCurrentRepo(t *testing.T) {
 	}
 }
 
-func TestSyncContractArtifactsCheckIgnoresTransientFrontendDependencyDirs(t *testing.T) {
-	repoRoot := support.RepoRoot(t)
-	cloneRoot := filepath.Join(t.TempDir(), "repo")
-	if err := os.MkdirAll(cloneRoot, 0o755); err != nil {
-		t.Fatalf("mkdir clone root: %v", err)
-	}
-	copyCurrentRepo(t, repoRoot, cloneRoot)
+func TestSyncContractArtifactsCheckIgnoresUnreadableRuntimeDirs(t *testing.T) {
+	cloneRoot := copyContractSyncFixture(t)
 
-	transientDir := filepath.Join(cloneRoot, "web", "node_modules", ".pnpm", "vite_tmp_missing")
+	transientDir := filepath.Join(cloneRoot, ".local", "harness", "plans")
 	if err := os.MkdirAll(transientDir, 0o755); err != nil {
-		t.Fatalf("mkdir transient dependency dir: %v", err)
+		t.Fatalf("mkdir runtime dir: %v", err)
 	}
 	if err := os.Chmod(transientDir, 0); err != nil {
-		t.Fatalf("chmod transient dependency dir: %v", err)
+		t.Fatalf("chmod runtime dir: %v", err)
 	}
 	defer func() {
 		if err := os.Chmod(transientDir, 0o755); err != nil && !os.IsNotExist(err) {
-			t.Fatalf("restore transient dependency dir permissions: %v", err)
+			t.Fatalf("restore runtime dir permissions: %v", err)
 		}
 	}()
 
 	result := support.RunCommand(t, cloneRoot, nil, filepath.Join(cloneRoot, "scripts", "sync-contract-artifacts"), "--check")
 	if result.ExitCode != 0 {
-		t.Fatalf("sync-contract-artifacts --check should ignore transient frontend dependency dirs, exited with code %d\n%s", result.ExitCode, result.CombinedOutput())
+		t.Fatalf("sync-contract-artifacts --check should ignore unreadable runtime dirs, exited with code %d\n%s", result.ExitCode, result.CombinedOutput())
 	}
 	if !strings.Contains(result.CombinedOutput(), "Contract schemas are in sync.") {
 		t.Fatalf("unexpected check output:\n%s", result.CombinedOutput())
@@ -54,12 +46,7 @@ func TestSyncContractArtifactsCheckIgnoresTransientFrontendDependencyDirs(t *tes
 }
 
 func TestSyncContractArtifactsCheckFailsOnStaleGeneratedFiles(t *testing.T) {
-	repoRoot := support.RepoRoot(t)
-	cloneRoot := filepath.Join(t.TempDir(), "repo")
-	if err := os.MkdirAll(cloneRoot, 0o755); err != nil {
-		t.Fatalf("mkdir clone root: %v", err)
-	}
-	copyCurrentRepo(t, repoRoot, cloneRoot)
+	cloneRoot := copyContractSyncFixture(t)
 
 	stalePath := filepath.Join(cloneRoot, "schema", "index.json")
 	if err := os.WriteFile(stalePath, []byte("{\"stale\":true}\n"), 0o644); err != nil {
@@ -89,12 +76,7 @@ func TestSyncContractArtifactsCheckFailsOnStaleGeneratedFiles(t *testing.T) {
 }
 
 func TestSyncContractArtifactsCheckFailsOnDeprecatedGeneratedDocs(t *testing.T) {
-	repoRoot := support.RepoRoot(t)
-	cloneRoot := filepath.Join(t.TempDir(), "repo")
-	if err := os.MkdirAll(cloneRoot, 0o755); err != nil {
-		t.Fatalf("mkdir clone root: %v", err)
-	}
-	copyCurrentRepo(t, repoRoot, cloneRoot)
+	cloneRoot := copyContractSyncFixture(t)
 
 	stalePath := filepath.Join(cloneRoot, "docs", "reference", "contracts", "README.md")
 	if err := os.MkdirAll(filepath.Dir(stalePath), 0o755); err != nil {
@@ -130,53 +112,21 @@ func TestSyncContractArtifactsCheckFailsOnDeprecatedGeneratedDocs(t *testing.T) 
 	}
 }
 
-func copyCurrentRepo(t *testing.T, src, dst string) {
+func copyContractSyncFixture(t *testing.T) string {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(context.Background(), support.DefaultCommandTimeout)
-	defer cancel()
-
-	archive := exec.CommandContext(
-		ctx,
-		"tar",
-		"-cf",
-		"-",
-		"--exclude=.git",
-		"--exclude=.local",
-		"--exclude=web/node_modules",
-		"--exclude=internal/ui/generated/build",
-		".",
-	)
-	archive.Dir = src
-	extract := exec.CommandContext(ctx, "tar", "-xf", "-", "-C", dst)
-
-	var archiveStderr bytes.Buffer
-	var extractStderr bytes.Buffer
-	archive.Stderr = &archiveStderr
-	extract.Stderr = &extractStderr
-
-	pipe, err := archive.StdoutPipe()
-	if err != nil {
-		t.Fatalf("archive stdout pipe: %v", err)
+	src, dst := support.RepoRoot(t), t.TempDir()
+	for _, rel := range []string{
+		"go.mod",
+		"go.sum",
+		"cmd/contract-sync",
+		"internal/contracts",
+		"internal/contractsync",
+		"internal/inputschema/generated_schemas.go",
+		"schema",
+		"scripts/sync-contract-artifacts",
+	} {
+		support.CopyPath(t, filepath.Join(src, rel), filepath.Join(dst, rel))
 	}
-	extract.Stdin = pipe
-
-	if err := archive.Start(); err != nil {
-		t.Fatalf("start archive: %v", err)
-	}
-	if err := extract.Start(); err != nil {
-		t.Fatalf("start extract: %v", err)
-	}
-	if err := archive.Wait(); err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			t.Fatalf("archive repo timed out after %s: %v\nstderr:\n%s", support.DefaultCommandTimeout, err, archiveStderr.String())
-		}
-		t.Fatalf("archive repo: %v\nstderr:\n%s", err, archiveStderr.String())
-	}
-	if err := extract.Wait(); err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
-			t.Fatalf("extract repo timed out after %s: %v\nstderr:\n%s", support.DefaultCommandTimeout, err, extractStderr.String())
-		}
-		t.Fatalf("extract repo: %v\nstderr:\n%s", err, extractStderr.String())
-	}
+	return dst
 }
