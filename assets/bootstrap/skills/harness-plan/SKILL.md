@@ -52,8 +52,11 @@ Keep review, archive, publish and land milestones out of both. Name deferred
 work. Reserve supplements for bulky durable context. Run
 `harness plan lint <plan-path>`.
 
-In chat, show what will change, what stays the same and any surprising
-default or cost. Resolve material disagreements. If the user explicitly
-delegated this plan decision, review it and state your judgment. Otherwise
-seek any missing approval in chat. Record approval on the root before
-execution. Revisit material changes to the agreed outcome or authority.
+In chat, show what changes, what stays the same and any surprising
+default or cost. Resolve material disagreements. “Go ahead with your
+proposal” approves a concrete proposal even if written up later.
+“Assess it” and “show me first” grant no approval.
+
+For delegated decisions, review each plan against the agreed scope and
+tell its owner your decision. Ask only for missing approval, including
+for new outcomes. Record approval on each root before execution.
