@@ -72,8 +72,7 @@ func (s Service) ExecuteStart() Result {
 		return errorResult("execute start", "Unable to persist execution-start state.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
 
-	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relCurrentPath)
-	if err != nil {
+	if _, err := runstate.SaveCurrentPlan(s.Workdir, relCurrentPath); err != nil {
 		issues := []CommandError{{Path: "state", Message: err.Error()}}
 		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
 		return errorResult("execute start", "Unable to update current-plan pointer.", issues)
@@ -99,9 +98,7 @@ func (s Service) ExecuteStart() Result {
 		},
 		Facts: &Facts{Revision: runstate.CurrentRevision(state)},
 		Artifacts: &Artifacts{
-			FromPlanPath:    relCurrentPath,
-			LocalStatePath:  statePath,
-			CurrentPlanPath: currentPlanPath,
+			FromPlanPath: relCurrentPath,
 		},
 		NextAction: []NextAction{
 			{Command: nil, Description: nextDescription},
@@ -111,7 +108,7 @@ func (s Service) ExecuteStart() Result {
 
 func (s Service) PlanApprove(by string) Result {
 	now := s.now()
-	currentPath, doc, editable, _, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, editable, _, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "plan approve"
 		return *errResult
@@ -185,8 +182,7 @@ func (s Service) PlanApprove(by string) Result {
 		},
 		Facts: facts,
 		Artifacts: &Artifacts{
-			FromPlanPath:   relCurrentPath,
-			LocalStatePath: statePath,
+			FromPlanPath: relCurrentPath,
 		},
 		NextAction: []NextAction{
 			{Command: strPtr("harness execute start"), Description: "Start execution once implementation is ready to begin on the approved tracked plan."},
@@ -275,8 +271,7 @@ func (s Service) Archive() Result {
 		}
 	}
 
-	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath)
-	if err != nil {
+	if _, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath); err != nil {
 		issues := []CommandError{{Path: "state", Message: err.Error()}}
 		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, state, statePath)...)
 		issues = append(issues, rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)...)
@@ -311,8 +306,6 @@ func (s Service) Archive() Result {
 			ToPlanPath:          relTargetPath,
 			FromSupplementsPath: relPathOrEmpty(s.Workdir, sourceSupplementsPath, movedSupplements),
 			ToSupplementsPath:   relPathOrEmpty(s.Workdir, targetSupplementsPath, movedSupplements),
-			LocalStatePath:      statePath,
-			CurrentPlanPath:     currentPlanPath,
 		},
 		NextAction: nextActions,
 	}
@@ -425,8 +418,7 @@ func (s Service) Reopen(mode string) Result {
 		return errorResult("reopen", "Unable to update local state after reopen.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
 
-	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath)
-	if err != nil {
+	if _, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath); err != nil {
 		issues := []CommandError{{Path: "state", Message: err.Error()}}
 		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, state, statePath)...)
 		issues = append(issues, rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)...)
@@ -451,8 +443,6 @@ func (s Service) Reopen(mode string) Result {
 			ToPlanPath:          relTargetPath,
 			FromSupplementsPath: relPathOrEmpty(s.Workdir, sourceSupplementsPath, movedSupplements),
 			ToSupplementsPath:   relPathOrEmpty(s.Workdir, targetSupplementsPath, movedSupplements),
-			LocalStatePath:      statePath,
-			CurrentPlanPath:     currentPlanPath,
 		},
 		NextAction: []NextAction{
 			{Command: nil, Description: "Review the feedback or remote change that caused reopen."},
@@ -470,7 +460,7 @@ func (s Service) Reopen(mode string) Result {
 
 func (s Service) Land(prURL, commit string) Result {
 	now := s.now()
-	currentPath, doc, _, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "land"
 		return *errResult
@@ -501,8 +491,7 @@ func (s Service) Land(prURL, commit string) Result {
 		}
 		if requestedCommit != "" && recordedCommit == "" {
 			state.Land.Commit = requestedCommit
-			statePath, err := runstate.SaveState(s.Workdir, planStem, state)
-			if err != nil {
+			if _, err := runstate.SaveState(s.Workdir, planStem, state); err != nil {
 				return errorResult("land", "Unable to update land entry state.", []CommandError{{Path: "state", Message: err.Error()}})
 			}
 			return Result{
@@ -518,8 +507,7 @@ func (s Service) Land(prURL, commit string) Result {
 					LandCommit: strings.TrimSpace(state.Land.Commit),
 				},
 				Artifacts: &Artifacts{
-					FromPlanPath:   relCurrentPath,
-					LocalStatePath: statePath,
+					FromPlanPath: relCurrentPath,
 				},
 				NextAction: []NextAction{
 					{Command: nil, Description: "Finish required post-merge bookkeeping and cleanup: rely on the forge merge record when it is sufficient; add a PR comment or issue update only for material unresolved, deployment, or follow-up context; then sync local branches."},
@@ -540,8 +528,7 @@ func (s Service) Land(prURL, commit string) Result {
 				LandCommit: strings.TrimSpace(state.Land.Commit),
 			},
 			Artifacts: &Artifacts{
-				FromPlanPath:   relCurrentPath,
-				LocalStatePath: statePath,
+				FromPlanPath: relCurrentPath,
 			},
 			NextAction: []NextAction{
 				{Command: nil, Description: "Finish required post-merge bookkeeping and cleanup: rely on the forge merge record when it is sufficient; add a PR comment or issue update only for material unresolved, deployment, or follow-up context; then sync local branches."},
@@ -563,8 +550,7 @@ func (s Service) Land(prURL, commit string) Result {
 		Commit:   strings.TrimSpace(commit),
 		LandedAt: now.Format(time.RFC3339),
 	}
-	statePath, err := runstate.SaveState(s.Workdir, planStem, state)
-	if err != nil {
+	if _, err := runstate.SaveState(s.Workdir, planStem, state); err != nil {
 		return errorResult("land", "Unable to record land entry state.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
 
@@ -581,8 +567,7 @@ func (s Service) Land(prURL, commit string) Result {
 			LandCommit: strings.TrimSpace(state.Land.Commit),
 		},
 		Artifacts: &Artifacts{
-			FromPlanPath:   relCurrentPath,
-			LocalStatePath: statePath,
+			FromPlanPath: relCurrentPath,
 		},
 		NextAction: []NextAction{
 			{Command: nil, Description: "Finish required post-merge bookkeeping and cleanup: rely on the forge merge record when it is sufficient; add a PR comment or issue update only for material unresolved, deployment, or follow-up context; then sync local branches."},
@@ -617,8 +602,7 @@ func (s Service) LandComplete() Result {
 	if err != nil {
 		return errorResult("land complete", "Unable to persist land completion state.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
-	currentPlanPath, err := runstate.SaveLandedPlan(s.Workdir, relCurrentPath, now.Format(time.RFC3339))
-	if err != nil {
+	if _, err := runstate.SaveLandedPlan(s.Workdir, relCurrentPath, now.Format(time.RFC3339)); err != nil {
 		issues := []CommandError{{Path: "state", Message: err.Error()}}
 		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
 		return errorResult("land complete", "Unable to record landed worktree state.", issues)
@@ -632,9 +616,7 @@ func (s Service) LandComplete() Result {
 		},
 		Facts: &Facts{Revision: runstate.CurrentRevision(state)},
 		Artifacts: &Artifacts{
-			FromPlanPath:    relCurrentPath,
-			LocalStatePath:  statePath,
-			CurrentPlanPath: currentPlanPath,
+			FromPlanPath: relCurrentPath,
 		},
 		NextAction: []NextAction{
 			{Command: nil, Description: "Run harness status to confirm the worktree now reports idle-after-land state."},

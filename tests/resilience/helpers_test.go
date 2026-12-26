@@ -40,10 +40,8 @@ type lifecycleResult struct {
 	Summary   string         `json:"summary"`
 	Errors    []commandError `json:"errors"`
 	Artifacts struct {
-		FromPlanPath    string `json:"from_plan_path"`
-		ToPlanPath      string `json:"to_plan_path"`
-		LocalStatePath  string `json:"local_state_path"`
-		CurrentPlanPath string `json:"current_plan_path"`
+		FromPlanPath string `json:"from_plan_path"`
+		ToPlanPath   string `json:"to_plan_path"`
 	} `json:"artifacts"`
 }
 

@@ -1038,11 +1038,11 @@ func (a *App) runReviewSubmit(args []string) int {
 	fs.SetOutput(a.Stderr)
 	roundID := fs.String("round", "", "Review round ID.")
 	by := fs.String("by", "", "Reviewer identity label for this submission.")
-	inputPath := fs.String("input", "", "Read the reviewer submission JSON from this path. Defaults to stdin.")
+	inputPath := fs.String("input", "", "Absolute submission_path from review start.")
 	fs.Usage = func() {
-		fmt.Fprintln(a.Stderr, "Usage: harness review submit --round <round-id> --by <reviewer-name> [--input <path>]")
+		fmt.Fprintln(a.Stderr, "Usage: harness review submit --round <round-id> --by <reviewer-name> --input <absolute-submission-path>")
 		fmt.Fprintln(a.Stderr)
-		fmt.Fprintln(a.Stderr, "Record the integrated reviewer submission and complete the selected review round.")
+		fmt.Fprintln(a.Stderr, "From the handed-off project_root, submit the edited review start file using its exact absolute submission_path.")
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -1050,7 +1050,7 @@ func (a *App) runReviewSubmit(args []string) int {
 		}
 		return 2
 	}
-	if fs.NArg() != 0 || strings.TrimSpace(*roundID) == "" || strings.TrimSpace(*by) == "" {
+	if fs.NArg() != 0 || strings.TrimSpace(*roundID) == "" || strings.TrimSpace(*by) == "" || strings.TrimSpace(*inputPath) == "" {
 		fs.Usage()
 		return 2
 	}
@@ -1059,15 +1059,10 @@ func (a *App) runReviewSubmit(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	inputBytes, err := a.readInput(*inputPath)
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "read reviewer submission: %v\n", err)
-		return 1
-	}
 	result := review.Service{
 		Workdir: workdir,
 		Now:     a.Now,
-	}.Submit(*roundID, *by, inputBytes)
+	}.Submit(*roundID, *by, *inputPath)
 	return a.writeJSONResult(result)
 }
 

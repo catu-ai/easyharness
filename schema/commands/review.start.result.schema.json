@@ -106,7 +106,8 @@
           "type": "string"
         },
         "submission_path": {
-          "type": "string"
+          "type": "string",
+          "description": "SubmissionPath is the absolute path of the file to edit. Pass this path unchanged to review submit as --input."
         }
       },
       "additionalProperties": false,

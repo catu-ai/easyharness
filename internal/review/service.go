@@ -159,7 +159,7 @@ func (s Service) Start(options StartOptions) StartResult {
 	materializedAssignments := []ManifestAssignment{{
 		Slot:         "integrated",
 		Role:         "integrated",
-		Instructions: "Use the harness-reviewer skill to review the complete candidate against its fixed integrated rubric. Spawn bounded advisor subagents only when they materially improve coverage; advisors report only to you.",
+		Instructions: "Use harness-reviewer for the whole candidate. Any advisors report only to you.",
 		ReviewFocus:  reviewFocus,
 	}}
 	candidate, err := reviewcoverage.CaptureCandidate(s.Workdir)
@@ -236,7 +236,7 @@ func (s Service) Start(options StartOptions) StartResult {
 		Assignments: make([]LedgerAssignment, 0, len(materializedAssignments)),
 	}
 	for _, assignment := range materializedAssignments {
-		submissionPath := filepath.Join(submissionsDir, assignment.Slot, "submission.json")
+		submissionPath := reviewerSubmissionPath(roundDir, assignment.Slot)
 		assignment.SubmissionPath = submissionPath
 		assignments = append(assignments, assignment)
 		ledger.Assignments = append(ledger.Assignments, LedgerAssignment{
@@ -341,7 +341,7 @@ func (s Service) Start(options StartOptions) StartResult {
 		PlanPath:        relPlanPath,
 		RoundID:         roundID,
 		ReviewedHeadSHA: candidate.HeadSHA,
-		Reviewer:        surfacedReviewAssignment(s.Workdir, assignments[0]),
+		Reviewer:        surfacedReviewAssignment(roundID, assignments[0]),
 	}
 	if manifest.Repair != nil {
 		artifacts.ParentRoundID = manifest.Repair.RoundID
@@ -356,7 +356,7 @@ func (s Service) Start(options StartOptions) StartResult {
 		NextAction: []NextAction{
 			{
 				Command:     nil,
-				Description: "Launch the returned integrated reviewer. Its single submission completes the review round and records the decision.",
+				Description: "Send the independent reviewer the project_root and reviewer handoff unchanged. Check harness status here after submission.",
 			},
 		},
 	}
@@ -388,7 +388,7 @@ func coordinatedReviewReadinessErrors(pkg *plan.CoordinatedPackage, state *runst
 	return errors
 }
 
-func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitResult {
+func (s Service) Submit(roundID, reviewerName, inputPath string) SubmitResult {
 	locks, failure := s.acquireReviewAndStateMutationLocks()
 	if failure != nil {
 		return SubmitResult{
@@ -417,8 +417,8 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 		}
 	}
 
-	manifestPath := filepath.Join(runstate.ReviewRoundDir(s.Workdir, planStem, roundID), "manifest.json")
-	manifest, err := loadManifest(manifestPath)
+	roundDir := runstate.ReviewRoundDir(s.Workdir, planStem, roundID)
+	manifest, err := loadManifest(filepath.Join(roundDir, "manifest.json"))
 	if err != nil {
 		return SubmitResult{
 			OK:      false,
@@ -442,6 +442,30 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 			Command: "review submit",
 			Summary: "Reviewer identity is required.",
 			Errors:  []CommandError{{Path: "by", Message: "review submit requires a non-empty reviewer identity label"}},
+		}
+	}
+
+	// A matching round ID and HEAD do not distinguish two linked worktrees.
+	// Check both the handoff and the stored assignment before reading input.
+	expected := reviewerSubmissionPath(roundDir, assignmentDef.Slot)
+	if !filepath.IsAbs(inputPath) || inputPath != expected || assignmentDef.SubmissionPath != expected {
+		return SubmitResult{
+			OK:      false,
+			Command: "review submit",
+			Summary: "The submission does not match this worktree's review round.",
+			Errors: []CommandError{{
+				Path:    "input",
+				Message: fmt.Sprintf("worktree %q expects %q for %s, got %q. Retry from the handed-off project_root with the original absolute submission_path as --input.", s.Workdir, expected, roundID, inputPath),
+			}},
+		}
+	}
+	inputBytes, err := readSubmissionInput(s.Workdir, inputPath)
+	if err != nil {
+		return SubmitResult{
+			OK:      false,
+			Command: "review submit",
+			Summary: "Unable to read the assigned submission in this worktree.",
+			Errors:  []CommandError{{Path: "input", Message: sanitizedReadMessage("the reviewer submission", err)}},
 		}
 	}
 
@@ -482,15 +506,6 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 		Resolutions: cloneResolutions(input.Resolutions),
 		Findings:    input.Findings,
 	}
-	previousSubmission, previousSubmissionExists, err := readFileIfExists(assignmentDef.SubmissionPath)
-	if err != nil {
-		return SubmitResult{
-			OK:      false,
-			Command: "review submit",
-			Summary: "Unable to snapshot the previous reviewer submission.",
-			Errors:  []CommandError{{Path: "review.submission", Message: sanitizedReadMessage("the previous reviewer submission", err)}},
-		}
-	}
 	ledger, err := loadLedger(manifest.LedgerPath)
 	if err != nil {
 		return SubmitResult{
@@ -526,7 +541,7 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 	ledger.UpdatedAt = now
 	if err := writeJSON(manifest.LedgerPath, ledger); err != nil {
 		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
-		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, previousSubmission, previousSubmissionExists, "review.submission")...)
+		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, inputBytes, true, "review.submission")...)
 		issues = append([]CommandError{{Path: "review.assignments", Message: sanitizedWriteMessage("reviewer assignment state", err)}}, issues...)
 		return SubmitResult{
 			OK:      false,
@@ -538,7 +553,7 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 	completion := s.completeRoundLocked(roundID, planStem)
 	if !completion.OK || completion.Review == nil {
 		issues := restoreJSONFileSnapshot(manifest.LedgerPath, previousLedger, previousLedgerExists, "review.assignments")
-		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, previousSubmission, previousSubmissionExists, "review.submission")...)
+		issues = append(issues, restoreJSONFileSnapshot(assignmentDef.SubmissionPath, inputBytes, true, "review.submission")...)
 		return SubmitResult{OK: false, Command: "review submit", Summary: completion.Summary, Errors: append(completion.Errors, issues...)}
 	}
 
@@ -549,7 +564,7 @@ func (s Service) Submit(roundID, reviewerName string, inputBytes []byte) SubmitR
 		Artifacts: &SubmitArtifacts{
 			ProjectRoot:    s.Workdir,
 			RoundID:        roundID,
-			SubmissionPath: repoFacingReviewPath(s.Workdir, assignmentDef.SubmissionPath),
+			SubmissionPath: assignmentDef.SubmissionPath,
 		},
 		Review: completion.Review,
 		NextAction: []NextAction{
@@ -702,7 +717,6 @@ func (s Service) Abort(roundID string) AbortResult {
 			ProjectRoot: s.Workdir,
 			PlanPath:    relPlanPath,
 			RoundID:     roundID,
-			LedgerPath:  repoFacingReviewPath(s.Workdir, manifest.LedgerPath),
 		},
 		NextAction: []NextAction{{
 			Command:     strPtr("harness review start"),
@@ -1122,33 +1136,36 @@ func (s Service) loadCurrentExecutingPlan(lockedPlanPath string) (string, *plan.
 	return planPath, doc, planStem, relPlanPath, state, statePath, nil
 }
 
-func surfacedReviewAssignment(workdir string, assignment ManifestAssignment) *contracts.ReviewHandle {
-	return &contracts.ReviewHandle{
-		Instructions:   assignment.Instructions,
-		ReviewFocus:    assignment.ReviewFocus,
-		SubmissionPath: repoFacingReviewPath(workdir, assignment.SubmissionPath),
-	}
+func reviewerSubmissionPath(roundDir, slot string) string {
+	return filepath.Join(roundDir, "submissions", slot, "submission.json")
 }
 
-func repoFacingReviewPath(workdir, path string) string {
-	trimmed := strings.TrimSpace(path)
-	if trimmed == "" {
-		return ""
-	}
-	if !filepath.IsAbs(trimmed) {
-		return filepath.ToSlash(filepath.Clean(trimmed))
-	}
-	relPath, err := filepath.Rel(workdir, trimmed)
+func readSubmissionInput(workdir, path string) ([]byte, error) {
+	rel, err := filepath.Rel(workdir, path)
 	if err != nil {
-		return filepath.ToSlash(filepath.Clean(trimmed))
+		return nil, err
 	}
-	if relPath == "." || relPath == "" {
-		return "."
+	// Do not follow a submission symlink into another worktree.
+	root, err := os.OpenRoot(workdir)
+	if err != nil {
+		return nil, err
 	}
-	if strings.HasPrefix(relPath, ".."+string(filepath.Separator)) || relPath == ".." {
-		return filepath.ToSlash(filepath.Clean(trimmed))
+	defer root.Close()
+	return root.ReadFile(rel)
+}
+
+// SubmitCommand formats the reviewer's shell command for handoff and status.
+func SubmitCommand(roundID, submissionPath string) string {
+	quoted := "'" + strings.ReplaceAll(submissionPath, "'", "'\\''") + "'"
+	return fmt.Sprintf("harness review submit --round %s --by integrated --input %s", roundID, quoted)
+}
+
+func surfacedReviewAssignment(roundID string, assignment ManifestAssignment) *contracts.ReviewHandle {
+	return &contracts.ReviewHandle{
+		Instructions:   assignment.Instructions + " Edit submission_path in place. Run this command from project_root.\n" + SubmitCommand(roundID, assignment.SubmissionPath),
+		ReviewFocus:    assignment.ReviewFocus,
+		SubmissionPath: assignment.SubmissionPath,
 	}
-	return filepath.ToSlash(filepath.Clean(relPath))
 }
 
 func inferFinalizeSpec(workdir, planStem string, state *runstate.State, forceFull bool) (inferredSpec, error) {

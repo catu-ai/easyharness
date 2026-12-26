@@ -14,6 +14,7 @@ import (
 	"github.com/catu-ai/easyharness/internal/lifecycle"
 	"github.com/catu-ai/easyharness/internal/plan"
 	"github.com/catu-ai/easyharness/internal/remote"
+	"github.com/catu-ai/easyharness/internal/review"
 	"github.com/catu-ai/easyharness/internal/reviewcoverage"
 	"github.com/catu-ai/easyharness/internal/runstate"
 )
@@ -136,7 +137,7 @@ func (s Service) Snapshot() Result {
 	if reviewCtx != nil && strings.TrimSpace(reviewCtx.RoundID) != "" {
 		result.Artifacts.ReviewRoundID = reviewCtx.RoundID
 		if reviewCtx.InFlight && strings.TrimSpace(reviewCtx.SubmissionPath) != "" {
-			result.Artifacts.ReviewSubmissionPath = repoFacingPath(s.Workdir, reviewCtx.SubmissionPath)
+			result.Artifacts.ReviewSubmissionPath = reviewCtx.SubmissionPath
 		}
 	}
 
@@ -1416,14 +1417,10 @@ func commandErrorsToStatusErrors(errors []lifecycle.CommandError) []StatusError 
 }
 
 func reviewSubmitCommand(reviewCtx *reviewContext) *string {
-	if reviewCtx == nil || strings.TrimSpace(reviewCtx.RoundID) == "" {
-		return strPtr("harness review submit --round <round-id> --by integrated --input <path>")
+	if reviewCtx == nil || reviewCtx.RoundID == "" || reviewCtx.SubmissionPath == "" {
+		return nil
 	}
-	inputPath := strings.TrimSpace(reviewCtx.SubmissionPath)
-	if inputPath == "" {
-		inputPath = "<path>"
-	}
-	return strPtr(fmt.Sprintf("harness review submit --round %s --by integrated --input %s", reviewCtx.RoundID, inputPath))
+	return strPtr(review.SubmitCommand(reviewCtx.RoundID, reviewCtx.SubmissionPath))
 }
 
 func strPtr(value string) *string {

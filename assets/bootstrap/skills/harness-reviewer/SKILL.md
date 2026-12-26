@@ -5,7 +5,7 @@ description: Independently review a captured finalize candidate and submit its i
 
 # Harness Reviewer
 
-Review and submit in the handed-off `project_root`. Flag gaps or conflicts.
+Confirm the handed-off `project_root` before reviewing and submitting.
 Do not edit tracked files or start rounds. Check the original request and
 corrections against both the plan and actual behavior. Could a plausible
 substitute satisfy the plan but fail the user? Show a concrete case. Separate
@@ -27,7 +27,7 @@ Report actionable defects with impact and a precise location. Continue past
 the first finding. Skip unrelated cleanup, preferences and speculative risks.
 `blocker` and `important` block progress. `minor` does not.
 
-Fill the supplied submission file. Findings may be empty.
+Edit the supplied `submission_path` in place. Findings may be empty.
 
 ```json
 {
@@ -42,6 +42,5 @@ Fill the supplied submission file. Findings may be empty.
 
 For each `artifacts.unresolved_blocking_findings` item, add a
 `resolutions` entry with its exact `finding_id`,
-`status` (`resolved` or `unresolved`) and supporting `details`. Submit it
-yourself with `harness review submit --round <id> --by <name> --input <path>`.
-Report the command result to the controller.
+`status` (`resolved` or `unresolved`) and supporting `details`. Run the supplied
+submit command yourself from that root. Report the result to the controller.

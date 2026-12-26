@@ -78,7 +78,7 @@ func TestArchiveReopenFinalizeFixWithBuiltBinary(t *testing.T) {
 	if !strings.HasSuffix(start.Artifacts.RoundID, "-delta") {
 		t.Fatalf("expected reopen repair to infer a linked delta, got %#v", start)
 	}
-	submission := submitReview(t, workspace, start.Artifacts.RoundID, "integrated-reviewer", "The reopened narrow delta is clean.", nil, nil)
+	submission := submitReview(t, workspace, start, "integrated-reviewer", "The reopened narrow delta is clean.", nil, nil)
 	if submission.Review.Decision != "pass" {
 		t.Fatalf("expected reopened narrow delta to extend prior full coverage, got %#v", submission)
 	}

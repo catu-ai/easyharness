@@ -45,7 +45,7 @@ The current command surface is:
 - `harness status [--plan <subplan-id-or-path>]`
 - `harness help [topic ...]`
 - `harness review start [--full]`
-- `harness review submit --round <round-id> --by <reviewer> [--input <path>]`
+- `harness review submit --round <round-id> --by <reviewer> --input <absolute-submission-path>`
 - `harness review abort --round <round-id>`
 - `harness archive`
 - `harness reopen --mode <finalize-fix|new-step>`
@@ -171,11 +171,7 @@ should return an envelope shaped like:
   "next_actions": [
     {
       "command": null,
-      "description": "Continue Step 3 implementation; no blocking review or CI artifact is currently active."
-    },
-    {
-      "command": "harness review submit --round <round-id> --by integrated --input <path>",
-      "description": "Have the independent integrated reviewer submit its complete judgment for the active finalize round."
+      "description": "Continue Step 3 implementation."
     }
   ],
   "warnings": []
@@ -205,7 +201,10 @@ When present, `state` should describe post-command state for mutating commands
 and current state for read-only stateful commands.
 
 `artifacts` is optional and command-specific. Omit it when there are no stable
-artifact paths or IDs worth returning.
+artifact paths or IDs worth returning. Lifecycle results identify the plan
+and any moved supplements. They omit the internal current-plan pointer and
+local state file paths. Review abort likewise omits the ledger path.
+Keep diagnostics that help an agent locate and correct a problem.
 
 `plan_path` may point to a tracked active plan under the active plan root
 resolved by `harness repo config get paths.plans.active`, a tracked standard
@@ -291,7 +290,7 @@ help explain the node:
 - `plan_path`
 - `supplements_path`
 - `review_round_id`
-- `review_submission_path` for an in-flight active review round
+- absolute `review_submission_path` for an in-flight active review round
 - `project_root` only when a contention or error result needs an absolute
   workspace anchor
 - `last_landed_at`
@@ -602,8 +601,12 @@ Contract:
 - persist round kind, captured head, plan identity and revision, automatic
   reviewer handoff, and for a linked delta its parent round, anchor, and
   targeted finding IDs
-- return the round ID, reviewed head, reviewer handoff, submission path, and a
-  next action to launch the one independent integrated reviewer
+- create an editable skeleton containing only reviewer input fields
+- return the round ID, reviewed head, absolute `artifacts.project_root` and
+  absolute `artifacts.reviewer.submission_path` in the handoff. Include
+  the submit command in the reviewer instructions and in pending status.
+  Pass the handoff unchanged to the independent reviewer. Round IDs can
+  repeat across worktrees at the same commit.
 - for a linked delta, also return `artifacts.parent_round_id` and
   `artifacts.anchor_sha` so the reviewer can compare that commit with
   `reviewed_head_sha`. Include any outstanding findings in
@@ -613,7 +616,7 @@ Contract:
 The CLI owns deterministic review metadata and coverage bookkeeping, but it
 does not spawn the reviewer or choose model/runtime topology.
 
-### `harness review submit --round <round-id> --by <reviewer> [--input <path>]`
+### `harness review submit --round <round-id> --by <reviewer> --input <absolute-submission-path>`
 
 Purpose:
 
@@ -625,13 +628,14 @@ This command belongs to the independent reviewer subagent, not the controller.
 Contract:
 
 - require the active round ID and a non-empty reviewer name
-- create the returned submission path as a directly editable input skeleton
-  containing only reviewer-owned input fields; round, slot, role, reviewer, and
-  submission-time metadata are command-owned and must not appear in that
-  pre-submit skeleton
-- accept the edited generated skeleton directly through `--input <path>`, or
-  accept an equivalent structured submission through another path or stdin;
-  validate the reviewer input before adding command-owned artifact metadata
+- run from the assigned `project_root`. Require `--input` to name the
+  absolute submission file returned by `review start`. Reject stdin,
+  relative paths and other files, including a matching round in a different
+  worktree. After a mismatch, retry the original command in the assigned
+  root. Both rounds remain available.
+- validate the edited skeleton before adding the round, slot, role,
+  reviewer and submission time. Return the absolute submission path on
+  success.
 - accept one complete integrated judgment containing a concise summary,
   findings, fixed-rubric and plan-focus coverage, and linked-finding
   resolutions when the round is a repair delta

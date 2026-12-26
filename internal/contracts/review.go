@@ -82,8 +82,11 @@ type ReviewAssignment struct {
 // `harness review start`. Reviewer topology is fixed rather than selected by
 // the controller.
 type ReviewHandle struct {
-	Instructions   string `json:"instructions"`
-	ReviewFocus    string `json:"review_focus,omitempty"`
+	Instructions string `json:"instructions"`
+	ReviewFocus  string `json:"review_focus,omitempty"`
+
+	// SubmissionPath is the absolute path of the file to edit. Pass this
+	// path unchanged to review submit as --input.
 	SubmissionPath string `json:"submission_path"`
 }
 
@@ -490,7 +493,7 @@ type ReviewSubmitArtifacts struct {
 	// RoundID is the stable identifier for the review round.
 	RoundID string `json:"round_id"`
 
-	// SubmissionPath is the path to the created submission artifact.
+	// SubmissionPath is the absolute path of the completed reviewer submission.
 	SubmissionPath string `json:"submission_path"`
 }
 
@@ -505,7 +508,7 @@ type ReviewAbortResult struct {
 	// Summary is the concise human-readable outcome description.
 	Summary string `json:"summary"`
 
-	// Artifacts identifies the preserved round and updated ledger.
+	// Artifacts identifies the aborted round and its plan.
 	Artifacts *ReviewAbortArtifacts `json:"artifacts,omitempty"`
 
 	// NextAction lists the most relevant follow-up steps in priority order.
@@ -526,7 +529,4 @@ type ReviewAbortArtifacts struct {
 
 	// RoundID is the stable identifier of the aborted round.
 	RoundID string `json:"round_id"`
-
-	// LedgerPath is the updated round ledger that records aborted assignments.
-	LedgerPath string `json:"ledger_path"`
 }

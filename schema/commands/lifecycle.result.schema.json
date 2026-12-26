@@ -39,14 +39,6 @@
         "to_supplements_path": {
           "type": "string",
           "description": "ToSupplementsPath is the destination supplements directory for transitions that move a whole plan package."
-        },
-        "local_state_path": {
-          "type": "string",
-          "description": "LocalStatePath is the plan-local control-plane state path when one exists."
-        },
-        "current_plan_path": {
-          "type": "string",
-          "description": "CurrentPlanPath is the worktree-level current-plan pointer path when the command updated it."
         }
       },
       "additionalProperties": false,
@@ -55,7 +47,7 @@
         "from_plan_path",
         "to_plan_path"
       ],
-      "description": "LifecycleArtifacts lists the relevant plan and local-state paths for a lifecycle command result."
+      "description": "LifecycleArtifacts lists the plan and supplement paths involved in a transition."
     },
     "LifecycleFacts": {
       "properties": {
@@ -104,7 +96,7 @@
         },
         "artifacts": {
           "$ref": "#/$defs/LifecycleArtifacts",
-          "description": "Artifacts points to relevant plan and local-state paths for the command."
+          "description": "Artifacts points to the plan and any supplements moved with it."
         },
         "next_actions": {
           "oneOf": [

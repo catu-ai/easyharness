@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/catu-ai/easyharness/internal/cli"
+	"github.com/catu-ai/easyharness/internal/contracts"
 )
 
 func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
@@ -27,17 +28,7 @@ func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
 	if code := app.Run([]string{"review", "start"}); code != 0 {
 		t.Fatalf("review start failed (%d): %s\n%s", code, stderr.String(), stdout.String())
 	}
-	var started struct {
-		OK        bool   `json:"ok"`
-		Command   string `json:"command"`
-		Artifacts struct {
-			RoundID  string `json:"round_id"`
-			Reviewer *struct {
-				ReviewFocus    string `json:"review_focus"`
-				SubmissionPath string `json:"submission_path"`
-			} `json:"reviewer"`
-		} `json:"artifacts"`
-	}
+	var started contracts.ReviewStartResult
 	if err := json.Unmarshal(stdout.Bytes(), &started); err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +41,32 @@ func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	app.Stdin = bytes.NewBufferString(`{"summary":"Complete candidate passes.","findings":[]}`)
-	if code := app.Run([]string{"review", "submit", "--round", started.Artifacts.RoundID, "--by", "reviewer-integrated"}); code != 0 {
+	input := started.Artifacts.Reviewer.SubmissionPath
+	if !filepath.IsAbs(input) {
+		t.Fatalf("review start did not return an absolute submission path: %q", input)
+	}
+	if err := os.WriteFile(input, []byte(`{"summary":"Complete candidate passes.","findings":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"review", "submit", "--round", started.Artifacts.RoundID, "--by", "reviewer-integrated"}
+	app.Stdin = bytes.NewBufferString(`{"summary":"Unassigned input."}`)
+	if code := app.Run(args); code != 2 || !strings.Contains(stderr.String(), "--input <absolute-submission-path>") {
+		t.Fatalf("expected required --input diagnostic, code=%d stderr=%q", code, stderr.String())
+	}
+	relative, err := filepath.Rel(root, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{relative, filepath.Join(root, ".local", "another.json")} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := app.Run(append(args, "--input", invalid)); code != 1 || !strings.Contains(stdout.String(), "project_root") {
+			t.Fatalf("expected worktree mismatch for %s, code=%d stdout=%q", invalid, code, stdout.String())
+		}
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := app.Run(append(args, "--input", input)); code != 0 {
 		t.Fatalf("review submit failed (%d): %s\n%s", code, stderr.String(), stdout.String())
 	}
 	var submitted struct {
@@ -141,10 +156,17 @@ func TestIntegratedReviewSubmitStillUsesSubmissionSchema(t *testing.T) {
 	if code := app.Run([]string{"review", "start"}); code != 0 {
 		t.Fatalf("review start failed: %s", stderr.String())
 	}
+	var started contracts.ReviewStartResult
+	if err := json.Unmarshal(stdout.Bytes(), &started); err != nil {
+		t.Fatal(err)
+	}
+	input := started.Artifacts.Reviewer.SubmissionPath
+	if err := os.WriteFile(input, []byte(`{"findings":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	stdout.Reset()
 	stderr.Reset()
-	app.Stdin = bytes.NewBufferString(`{"findings":[]}`)
-	if code := app.Run([]string{"review", "submit", "--round", "review-001-full", "--by", "reviewer-integrated"}); code != 1 {
+	if code := app.Run([]string{"review", "submit", "--round", "review-001-full", "--by", "reviewer-integrated", "--input", input}); code != 1 {
 		t.Fatalf("expected schema failure, code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 	if !strings.Contains(stdout.String(), `"path": "submission.summary"`) {

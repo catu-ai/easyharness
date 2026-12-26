@@ -62,10 +62,6 @@
         "round_id": {
           "type": "string",
           "description": "RoundID is the stable identifier of the aborted round."
-        },
-        "ledger_path": {
-          "type": "string",
-          "description": "LedgerPath is the updated round ledger that records aborted assignments."
         }
       },
       "additionalProperties": false,
@@ -73,8 +69,7 @@
       "required": [
         "project_root",
         "plan_path",
-        "round_id",
-        "ledger_path"
+        "round_id"
       ],
       "description": "ReviewAbortArtifacts identifies the unfinished round preserved by abort."
     },
@@ -94,7 +89,7 @@
         },
         "artifacts": {
           "$ref": "#/$defs/ReviewAbortArtifacts",
-          "description": "Artifacts identifies the preserved round and updated ledger."
+          "description": "Artifacts identifies the aborted round and its plan."
         },
         "next_actions": {
           "oneOf": [

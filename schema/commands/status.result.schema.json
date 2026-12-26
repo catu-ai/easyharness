@@ -75,7 +75,7 @@
         },
         "review_submission_path": {
           "type": "string",
-          "description": "ReviewSubmissionPath is the integrated reviewer's owned submission path when finalize review is in flight."
+          "description": "ReviewSubmissionPath is the absolute submission path of the active reviewer while finalize review is in flight."
         },
         "last_landed_at": {
           "type": "string",

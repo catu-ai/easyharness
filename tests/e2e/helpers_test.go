@@ -22,20 +22,6 @@ type reviewHandle struct {
 	SubmissionPath string `json:"submission_path"`
 }
 
-type executeStartResult struct {
-	OK      bool   `json:"ok"`
-	Command string `json:"command"`
-	State   struct {
-		CurrentNode string `json:"current_node"`
-	} `json:"state"`
-	Facts struct {
-		Revision int `json:"revision"`
-	} `json:"facts"`
-	Artifacts struct {
-		LocalStatePath string `json:"local_state_path"`
-	} `json:"artifacts"`
-}
-
 type lifecycleCommandResult struct {
 	OK      bool   `json:"ok"`
 	Command string `json:"command"`
@@ -50,10 +36,10 @@ type lifecycleCommandResult struct {
 		LandCommit string `json:"land_commit"`
 	} `json:"facts"`
 	Artifacts struct {
-		FromPlanPath    string `json:"from_plan_path"`
-		ToPlanPath      string `json:"to_plan_path"`
-		LocalStatePath  string `json:"local_state_path"`
-		CurrentPlanPath string `json:"current_plan_path"`
+		FromPlanPath        string `json:"from_plan_path"`
+		ToPlanPath          string `json:"to_plan_path"`
+		FromSupplementsPath string `json:"from_supplements_path"`
+		ToSupplementsPath   string `json:"to_supplements_path"`
 	} `json:"artifacts"`
 }
 
@@ -84,11 +70,9 @@ type evidenceSubmitResult struct {
 	Command   string `json:"command"`
 	Summary   string `json:"summary"`
 	Artifacts struct {
-		PlanPath       string `json:"plan_path"`
-		LocalStatePath string `json:"local_state_path"`
-		RecordID       string `json:"record_id"`
-		RecordPath     string `json:"record_path"`
-		Kind           string `json:"kind"`
+		PlanPath string `json:"plan_path"`
+		RecordID string `json:"record_id"`
+		Kind     string `json:"kind"`
 	} `json:"artifacts"`
 }
 
@@ -249,23 +233,22 @@ func requireLifecycleResult(t *testing.T, result support.Result) lifecycleComman
 	if err := json.Unmarshal([]byte(result.Stdout), &raw); err != nil {
 		t.Fatalf("expected JSON lifecycle output: %v\n%s", err, result.Stdout)
 	}
-	assertNoLegacyLifecycleFields(t, raw)
+	assertLifecycleFields(t, raw)
 	return support.RequireJSONResult[lifecycleCommandResult](t, result)
 }
 
-func requireExecuteStartResult(t *testing.T, result support.Result) executeStartResult {
+func assertLifecycleFields(t *testing.T, payload map[string]any) {
 	t.Helper()
 
-	var raw map[string]any
-	if err := json.Unmarshal([]byte(result.Stdout), &raw); err != nil {
-		t.Fatalf("expected JSON execute-start output: %v\n%s", err, result.Stdout)
+	artifacts, ok := payload["artifacts"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected lifecycle artifacts, got %#v", payload)
 	}
-	assertNoLegacyLifecycleFields(t, raw)
-	return support.RequireJSONResult[executeStartResult](t, result)
-}
-
-func assertNoLegacyLifecycleFields(t *testing.T, payload map[string]any) {
-	t.Helper()
+	for _, field := range []string{"local_state_path", "current_plan_path"} {
+		if _, present := artifacts[field]; present {
+			t.Fatalf("unexpected internal path %q in lifecycle artifacts: %#v", field, artifacts)
+		}
+	}
 
 	state, ok := payload["state"].(map[string]any)
 	if !ok {
@@ -300,7 +283,7 @@ func assertNode(t *testing.T, status statusResult, want string) {
 	}
 }
 
-func submitReview(t *testing.T, workspace *support.Workspace, roundID, reviewer, summary string, findings []map[string]any, resolutions []map[string]any) submitResult {
+func submitReview(t *testing.T, workspace *support.Workspace, start reviewStartResult, reviewer, summary string, findings []map[string]any, resolutions []map[string]any) submitResult {
 	t.Helper()
 
 	for _, finding := range findings {
@@ -315,7 +298,13 @@ func submitReview(t *testing.T, workspace *support.Workspace, roundID, reviewer,
 	if resolutions != nil {
 		payload["resolutions"] = resolutions
 	}
-	submissionPath := workspace.WriteJSON(t, fmt.Sprintf("tmp/%s-submission.json", roundID), payload)
+	roundID := start.Artifacts.RoundID
+	submissionPath := start.Artifacts.Reviewer.SubmissionPath
+	data, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	support.WriteFixtureFile(t, submissionPath, string(data), 0o644)
 
 	submit := support.Run(
 		t,
@@ -331,19 +320,15 @@ func submitReview(t *testing.T, workspace *support.Workspace, roundID, reviewer,
 	if !submitPayload.OK || submitPayload.Command != "review submit" {
 		t.Fatalf("unexpected review-submit payload: %#v", submitPayload)
 	}
-	if submitPayload.Artifacts.RoundID != roundID || submitPayload.Artifacts.SubmissionPath == "" {
+	if submitPayload.Artifacts.RoundID != roundID || submitPayload.Artifacts.SubmissionPath != submissionPath {
 		t.Fatalf("unexpected submit artifacts: %#v", submitPayload)
 	}
-	support.RequireFileExists(t, filepath.Join(workspace.Root, filepath.FromSlash(submitPayload.Artifacts.SubmissionPath)))
+	support.RequireFileExists(t, submissionPath)
 	return submitPayload
 }
 
 func trackedStepTitle(stepNumber int, stepTitle string) string {
 	return fmt.Sprintf("Step %d: %s", stepNumber, stepTitle)
-}
-
-func resolveRepoPath(root, path string) string {
-	return filepath.Join(root, filepath.FromSlash(path))
 }
 
 func reviewRoundArtifactPath(root, planStem, roundID string, elems ...string) string {
@@ -370,7 +355,7 @@ func startReviewRound(t *testing.T, workspace *support.Workspace, forceFull bool
 	if payload.Artifacts.ReviewedHeadSHA == "" {
 		t.Fatalf("expected built review-start command to surface the captured candidate HEAD, got %#v", payload.Artifacts)
 	}
-	if payload.Artifacts.Reviewer == nil || payload.Artifacts.Reviewer.SubmissionPath == "" || payload.Artifacts.Reviewer.Instructions == "" {
+	if payload.Artifacts.Reviewer == nil || !filepath.IsAbs(payload.Artifacts.Reviewer.SubmissionPath) || payload.Artifacts.Reviewer.Instructions == "" {
 		t.Fatalf("expected one integrated reviewer handoff, got %#v", payload.Artifacts)
 	}
 	return payload
@@ -397,11 +382,11 @@ func runPassingFinalizeReview(t *testing.T, workspace *support.Workspace) string
 
 	inReviewStatus := runStatus(t, workspace.Root)
 	assertNode(t, inReviewStatus, "execution/finalize/review")
-	if inReviewStatus.Facts.ReviewStatus != "in_progress" || inReviewStatus.Artifacts.ReviewSubmissionPath == "" {
+	if inReviewStatus.Facts.ReviewStatus != "in_progress" || inReviewStatus.Artifacts.ReviewSubmissionPath != startPayload.Artifacts.Reviewer.SubmissionPath {
 		t.Fatalf("expected active finalize-review facts, got %#v", inReviewStatus)
 	}
 
-	submission := submitReview(t, workspace, startPayload.Artifacts.RoundID, "integrated-reviewer", "The complete candidate is ready to archive.", nil, nil)
+	submission := submitReview(t, workspace, startPayload, "integrated-reviewer", "The complete candidate is ready to archive.", nil, nil)
 	if submission.Review.Decision != "pass" {
 		t.Fatalf("expected passing finalize review, got %#v", submission)
 	}

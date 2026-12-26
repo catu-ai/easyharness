@@ -2,7 +2,6 @@ package e2e_test
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/catu-ai/easyharness/tests/support"
@@ -51,15 +50,21 @@ paths:
 		t.Fatalf("expected custom active plan path %q, got %#v", planRelPath, preExecuteStatus)
 	}
 
-	support.ApprovePlan(t, planPath, "2026-06-07T00:05:00Z")
+	approve := support.Run(t, workspace.Root, "plan", "approve", "--by", "human")
+	support.RequireSuccess(t, approve)
+	support.RequireNoStderr(t, approve)
+	if got := requireLifecycleResult(t, approve).Artifacts.FromPlanPath; got != planRelPath {
+		t.Fatalf("approval plan path = %q, want %q", got, planRelPath)
+	}
+
 	execute := support.Run(t, workspace.Root, "execute", "start")
 	support.RequireSuccess(t, execute)
 	support.RequireNoStderr(t, execute)
-	executePayload := requireExecuteStartResult(t, execute)
-	expectedStateRelPath := "tmp/harness-runtime/plans/2026-06-07-custom-path-roots/state.json"
-	if !strings.HasSuffix(filepath.ToSlash(executePayload.Artifacts.LocalStatePath), expectedStateRelPath) {
-		t.Fatalf("expected local state path to end with %q, got %#v", expectedStateRelPath, executePayload)
+	executePayload := requireLifecycleResult(t, execute)
+	if executePayload.Artifacts.FromPlanPath != planRelPath {
+		t.Fatalf("expected custom plan path %q, got %#v", planRelPath, executePayload)
 	}
+	expectedStateRelPath := "tmp/harness-runtime/plans/2026-06-07-custom-path-roots/state.json"
 	support.RequireFileExists(t, workspace.Path(expectedStateRelPath))
 
 	current := support.ReadJSONFile[currentPlan](t, workspace.Path("tmp/harness-runtime/current-plan.json"))

@@ -20,7 +20,7 @@ type LifecycleResult struct {
 	// explain the post-command state.
 	Facts *LifecycleFacts `json:"facts,omitempty"`
 
-	// Artifacts points to relevant plan and local-state paths for the command.
+	// Artifacts points to the plan and any supplements moved with it.
 	Artifacts *LifecycleArtifacts `json:"artifacts,omitempty"`
 
 	// NextAction lists the most relevant follow-up steps in priority order.
@@ -54,8 +54,7 @@ type LifecycleFacts struct {
 	LandCommit string `json:"land_commit,omitempty"`
 }
 
-// LifecycleArtifacts lists the relevant plan and local-state paths for a
-// lifecycle command result.
+// LifecycleArtifacts lists the plan and supplement paths involved in a transition.
 type LifecycleArtifacts struct {
 	// FromPlanPath is the source plan path for transitions that move or archive a
 	// plan.
@@ -72,11 +71,4 @@ type LifecycleArtifacts struct {
 	// ToSupplementsPath is the destination supplements directory for transitions
 	// that move a whole plan package.
 	ToSupplementsPath string `json:"to_supplements_path,omitempty"`
-
-	// LocalStatePath is the plan-local control-plane state path when one exists.
-	LocalStatePath string `json:"local_state_path,omitempty"`
-
-	// CurrentPlanPath is the worktree-level current-plan pointer path when the
-	// command updated it.
-	CurrentPlanPath string `json:"current_plan_path,omitempty"`
 }

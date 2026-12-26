@@ -18,12 +18,18 @@ reviewer using the repo-local `harness-reviewer` skill. That reviewer may spawn
 bounded advisor subagents for focused checks, but advisors create no harness
 slots or submissions and do not split ownership of the final judgment.
 
-The reviewer records its own result with the returned round and submission
-path:
+Give the reviewer the original `artifacts.project_root`, `artifacts.round_id`
+and absolute `artifacts.reviewer.submission_path`. The reviewer edits that
+file in place and runs the supplied command from that root. For example,
+with variables set from the handoff, the command has this form.
 
 ```bash
-harness review submit --round <round-id> --by <reviewer-name> --input <path>
+cd "$project_root" && harness review submit --round "$round_id" --by integrated --input "$submission_path"
 ```
+
+Two worktrees can share a round ID and commit. Only the assigned absolute
+file works. If the worktree is wrong, retry from the original root with the
+same input. The controller checks `harness status` there for the decision.
 
 A valid submission records the decision and coverage atomically; there is no
 separate aggregate command. Candidate changes after the captured git head are
