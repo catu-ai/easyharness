@@ -64,6 +64,9 @@ After changing Go CLI code, rerun `scripts/install-dev-harness` so the direct
 
 ## Validation
 
+To try workflow changes with fresh agents, pick a relevant
+[behavior case](./testing/agent-behavior.md).
+
 For routine local development validation, run:
 
 ```bash
