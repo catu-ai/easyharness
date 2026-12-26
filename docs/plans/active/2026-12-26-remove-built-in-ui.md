@@ -50,10 +50,10 @@ and releasing the CLI should require no frontend tooling.
 - [x] 2. Plan approval, status, execution, review and recovery, archive and
   reopen, evidence submission and refresh, and land completion preserve their
   results and records. Core write failures still roll back related changes.
-- [ ] 3. `harness ui` and `harness dashboard` exit 2 as unknown commands and
+- [x] 3. `harness ui` and `harness dashboard` exit 2 as unknown commands and
   disappear from help. No embedded server, web assets or UI contracts remain.
   Current docs describe the CLI and generated schemas match the registry.
-- [ ] 4. A clean checkout can build, install, validate and package the CLI
+- [x] 4. A clean checkout can build, install, validate and package the CLI
   without Node.js, pnpm, Corepack, Playwright or prebuilt frontend assets.
   Release archives retain their version metadata and checksums.
 
@@ -81,7 +81,7 @@ and releasing the CLI should require no frontend tooling.
 
 ### Step 2: Remove the browser stack and frontend build requirements
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The Go CLI ships without browser commands, server, UI schemas or frontend tooling.
 - Covers: Criteria 3 and 4.
 - Check: Verify help and exit codes, run `scripts/sync-contract-artifacts --check`, and test a clean install and release build.
