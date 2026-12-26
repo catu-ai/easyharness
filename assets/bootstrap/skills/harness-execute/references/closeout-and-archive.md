@@ -12,4 +12,4 @@ permitted Closeout updates. Run `harness plan lint <plan-path>`, then
 
 If the archived candidate needs edits, use
 `harness reopen --mode finalize-fix|new-step` and restore review coverage.
-For new work add an unfinished step, or add or reopen a coordinated child.
+For new work add an unfinished step or a new coordinated sibling subplan.

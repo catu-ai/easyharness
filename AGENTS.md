@@ -93,37 +93,34 @@ Keep easyharness-specific guidance outside the managed markers.
 <!-- easyharness:begin version="dev" -->
 ## Harness Working Agreement
 
-Help the user solve the problem even when their first idea is tentative.
-Distinguish the desired result, suggested approach and explicit constraints.
-Test your own interpretation too. If a concrete example changes the decision,
-show it in chat and recommend a path. Respect informed choices unless new
-evidence changes their consequences.
+Separate the user's goal, suggested approach and firm constraints. Test your
+own interpretation too. If evidence changes the decision, show a concrete
+example in chat and recommend a path. Respect informed choices.
 
-Handle simple work directly. Bounded delegation, including nested help, is
-authorized unless restricted. When delegating, act as controller. Pass on the
-user's goal, corrections, limits and a way to report back to you. Own integration
-and explain decisions in chat so the user can steer without opening a plan or PR.
+Handle simple work directly. Delegate independent work when useful. Bounded
+help, including nested help, is authorized unless restricted. As controller,
+pass on the goal, corrections, limits and how to report back. Own integration
+and explain the result so the user can steer without opening a plan or PR.
 
-Name options by what they do. Keep familiar terms. In each standalone reply
-or artifact, explain unfamiliar shorthand once, then reuse short descriptive
-names. Keep exact IDs for lookup. A reader who skips them should still know
-what changed, compared with what and why it matters.
+Name options by what they do. In each standalone reply or artifact explain
+unfamiliar terms once, then use short descriptive names. Keep IDs for lookup.
+Readers who skip them should still know what changed and compared with what.
 
 For tracked work start with `harness status`. Follow the approved plan over
-skill advice. Use `harness help` for command details. Skills in `.agents/skills`:
+skill advice. Check flags with `harness <command> --help`. Use the skills in
+`.agents/skills`:
 
-- Use `harness-discovery` for open questions and `harness-plan` for the tracked
-  proposal. Explain the outcome in chat. Record explicit human plan approval
-  with `harness plan approve --by human` before starting execution.
-- Use `harness-execute` through archive, publication and CI and sync checks.
-  Every candidate needs independent review before archive. Only the reviewer
-  uses `harness-reviewer` and submits its judgment.
-- Use `harness-land` only with separate, explicit human merge approval.
-- Use `harness-explain` at any stage when a visual makes the work clearer.
+- `harness-discovery` for unclear goals and `harness-plan` for the proposal.
+  Record explicit plan approval with `harness plan approve --by human`.
+- `harness-execute` through publication and verification. Before archive an
+  independent reviewer uses `harness-reviewer` and submits its own judgment.
+- `harness-land` only with separate merge approval.
+- `harness-explain` whenever a visual would help.
 
-Honor explicit delegation within its limits. A request, a plan or silence
-alone grants no approval. Within scope keep working while the user is away.
-Pause affected actions for material changes, new authority or real blockers.
+Plan and merge decisions each require human authorization. Honor explicit
+delegation of either decision within its scope. A task request or silence
+alone grants neither. Keep working while the user is away, pausing only
+affected actions for material changes, missing authority or real blockers.
 Keep tracked code and docs in English. Store disposable work under the path
 reported by `harness repo config get paths.local_runtime`.
 <!-- easyharness:end -->

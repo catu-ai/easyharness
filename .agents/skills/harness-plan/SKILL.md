@@ -1,6 +1,6 @@
 ---
 name: harness-plan
-description: Propose or revise a tracked plan and explain the decision in chat before seeking explicit human approval. Includes coordinated subplans.
+description: Propose or revise a tracked plan and explain the decision in chat before approval. Includes coordinated subplans.
 metadata:
     easyharness-managed: "true"
     easyharness-version: dev
@@ -19,7 +19,7 @@ baseline, recover its definition from the source. Keep the short name, what
 was held fixed and the exact reference together so later agents can reuse
 it. Flag an unresolved reference instead of guessing from the ID.
 
-Use the ordinary template by default. Ask about splitting an XXL proposal.
+Use the ordinary template by default. Split work at independent outcomes.
 Use `--lightweight` only with explicit approval for one low-risk XXS change.
 Use `--coordinated` for one candidate needing parallel agent-owned subplans.
 Create flat children with `--subplan` in `supplements/<root-stem>/subplans/`.
@@ -31,8 +31,8 @@ work. Reserve supplements for bulky durable context. Run
 `harness plan lint <plan-path>`.
 
 In chat, show what will change, what stays the same and any surprising
-default or cost. Use a concrete example where interpretations differ. Ask
-for approval of that outcome without requiring the user to open the plan.
-Resolve material disagreements first. After explicit human approval record
-`harness plan approve --by human` on the agreed root. Return for steering
-if the goal, scope, constraints, acceptance or authority materially change.
+default or cost. Use a concrete example where interpretations differ.
+Resolve material disagreements. If the user explicitly delegated this
+plan decision, review it and state your judgment. Otherwise seek any
+missing approval in chat. Record approval on the root before execution.
+Revisit material changes to the agreed outcome or authority.

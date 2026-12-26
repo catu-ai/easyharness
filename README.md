@@ -42,11 +42,20 @@ cd /path/to/your-repo
 harness repo init
 ```
 
-`harness repo init` installs the managed `AGENTS.md` block and repo-local
-`.agents/skills/` pack, and creates the tracked `.harness/config.yaml`
-manifest when it is missing. After running it, restart your coding agent so it
-picks up the new instructions and skills cleanly. In practice, that is the
-point where the repository starts telling the agent what it needs to know.
+The default Codex layout uses `AGENTS.md` and `.agents/skills/`. For a
+Claude Code repository with its own instructions and skills, use
+
+```bash
+harness repo init --agent claude --instructions-file CLAUDE.md --skills-dir .claude/skills
+```
+
+Both commands install the same workflow and create `.harness/config.yaml`
+if missing. If `CLAUDE.md` imports `@AGENTS.md` and `.claude/skills` links
+to `.agents/skills`, run only the default command.
+
+Upgrading the CLI leaves installed instructions and skills in place. Rerun
+the original command for each distinct layout, then restart the agent.
+Add `--dry-run` to preview changes.
 
 When you or the agent need the current workflow position, use:
 
@@ -102,7 +111,9 @@ After independent review, archive and publication, the agent explains what
 changed, any surprises and what still needs your decision. The PR gives a
 short account of the result and its limits. The archived plan summarizes
 validation, with detailed evidence stored locally. Merging requires separate
-approval.
+approval. You can explicitly delegate the plan decision, the merge decision
+or both for a particular task. The controller reviews each delegated step
+and explains the decision.
 
 At any point you can ask for a visual comparison, such as “Show me how the
 export would change.” The agent can also use `harness-explain` proactively
