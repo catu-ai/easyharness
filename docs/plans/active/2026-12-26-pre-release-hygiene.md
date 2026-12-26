@@ -41,10 +41,10 @@ to maintain after removal of the browser interface.
 
 ## Acceptance Criteria
 
-- [ ] Installed guidance fits both agent layouts and the actual commands.
+- [x] Installed guidance fits both agent layouts and the actual commands.
       A delegated agent distinguishes remaining user impact from routine
       bookkeeping and respects limits without unnecessary interruptions.
-- [ ] Demonstrably stale code, dependency declarations and release promises
+- [x] Demonstrably stale code, dependency declarations and release promises
       identified in the sweep are addressed without weakening CLI guarantees.
       Generated artifacts and release checks pass.
 
@@ -63,14 +63,14 @@ to maintain after removal of the browser interface.
 
 ### Step 1: Tighten the instructions and check real outcomes
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The managed agreement and skills steer accurate, concise delivery.
 - Covers: Criterion 1
 - Check: Exercise installed assets, ordinary tasks and a delegated upgrade.
 
 ### Step 2: Clean up and validate the release scope
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The Go build, active documentation and release scope agree.
 - Covers: Criterion 2
 - Check: Verify module metadata, build, tests and release readiness.
