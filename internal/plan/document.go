@@ -17,6 +17,8 @@ type Document struct {
 	Steps         []DocumentStep
 	PathKind      string
 	DeferredItems bool
+	source        string
+	bodyStart     int
 }
 
 type DocumentStep struct {
@@ -40,7 +42,8 @@ func LoadFile(path string) (*Document, error) {
 		return nil, err
 	}
 
-	rawFrontmatter, body, err := splitFrontmatter(string(content))
+	source := string(content)
+	rawFrontmatter, body, err := splitFrontmatter(source)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +77,8 @@ func LoadFile(path string) (*Document, error) {
 		Sections:     sections,
 		SectionOrder: order,
 		PathKind:     ctx.pathKind,
+		source:       source,
+		bodyStart:    len(source) - len(body),
 	}
 
 	for _, parsedStep := range steps {
@@ -198,6 +203,37 @@ func (d *Document) SectionText(name string) string {
 		return ""
 	}
 	return strings.TrimSpace(strings.Join(section.lines, "\n"))
+}
+
+// Body returns the original Markdown after the closing frontmatter delimiter.
+func (d *Document) Body() string {
+	return d.source[d.bodyStart:]
+}
+
+// WithSectionText returns a copy of the plan with just the named section's
+// text replaced. Keep the surrounding blank lines and the heading's line ending.
+func (d *Document) WithSectionText(name, text string) (string, error) {
+	s := d.Sections[name]
+	if s == nil {
+		return "", fmt.Errorf("missing ## %s section", name)
+	}
+	start, end := d.bodyStart+s.start, d.bodyStart+s.end
+	newline := "\n"
+	if strings.HasSuffix(d.source[:start], "\r\n") {
+		newline = "\r\n"
+	}
+	raw := d.source[start:end]
+	start = end - len(strings.TrimLeft(raw, "\r\n"))
+	end = start + len(strings.Trim(raw, "\r\n"))
+	text = strings.ReplaceAll(strings.TrimSpace(text), "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\n", newline)
+	if !strings.HasSuffix(d.source[:start], "\n") {
+		text = newline + text
+	}
+	if start == end && end < len(d.source) {
+		text += newline
+	}
+	return d.source[:start] + text + d.source[end:], nil
 }
 
 func (d *Document) hasConcreteFollowUpIssue() bool {

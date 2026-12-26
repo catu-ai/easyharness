@@ -28,6 +28,29 @@ func TestLoadFileParsesCurrentStepAndDeferredItems(t *testing.T) {
 	}
 }
 
+func TestWithSectionTextPreservesNeighboringSections(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plan.md")
+	content := mustRenderTemplate(t, "Section boundaries")
+	content = strings.Replace(content, "## Review Focus", "### Review Focus\n\nEarlier text.\n\n## Review Focus  ", 1)
+	content = strings.ReplaceAll(content, "\n", "\r\n")
+	writeFile(t, path, content)
+	doc, err := plan.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := doc.WithSectionText("Review Focus", "First\r\nSecond")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(content, "- Review focus", "First\r\nSecond", 1)
+	if got != want {
+		t.Fatalf("unexpected replacement\ngot: %q\nwant: %q", got, want)
+	}
+	if _, err := doc.WithSectionText("Missing", "text"); err == nil {
+		t.Fatal("expected missing section error")
+	}
+}
+
 func TestLoadFileParsesDoneMarkers(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "docs/plans/active/2026-03-18-done-marker-plan.md")
