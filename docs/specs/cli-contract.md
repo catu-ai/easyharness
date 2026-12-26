@@ -389,7 +389,6 @@ Contract:
   authoring
 - coordinated subplans are flat files below the matching root package; they do
   not introduce another root template or lifecycle
-- [Goal-Oriented Workflow](./goal-oriented-workflow.md) remains a proposal
 
 The template asset belongs to the harness version, not to the user's tracked
 plan history. Upgrading the harness may upgrade the generated template for new

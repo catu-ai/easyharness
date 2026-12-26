@@ -8,18 +8,17 @@ metadata:
 
 # Harness Execute
 
-Run `harness status` and read the approved root. If approval is missing,
-return to `harness-plan`. Start with `harness execute start` and follow the
-current node through `execution/finalize/await_merge` without routine prompts.
+Run `harness status` and read the approved root. Return to `harness-plan`
+if approval is missing. Run `harness execute start` and follow the current
+node through `execution/finalize/await_merge` without routine prompts.
 
 For coordinated work use `harness status --plan <id-or-path>`. Respect
 dependencies, complete each child's steps and Result, and run the lifecycle
 only on the root.
 
-Check actual behavior against the original request and corrections. If the
-approach changes, explain any consequential difference in chat. Proceed with
-reversible choices that preserve the agreed outcome. Get approval for material
-changes before acting on them. Finish independent work in the meantime.
+Check behavior against the request and corrections. Resolve reversible
+choices within scope. Flag consequential deviations early. Get approval
+before material changes and continue independent work meanwhile.
 
 Test success and failure paths with the repository's checks. Tie evidence
 to the tested candidate and recheck affected behavior after edits. Mark
@@ -29,19 +28,17 @@ completed steps and acceptance criteria, then commit the candidate.
 2. [Close out and archive](references/closeout-and-archive.md).
 3. [Publish and check evidence](references/publish-ci-sync.md).
 
-## What changes for the user?
+## Handoff
 
-Trace the result one step further. What still runs, stays on disk or needs
-an upgrade before the user benefits? Investigate likely surprises. For
-example, updating a CLI can leave installed skills unchanged. Complete
-authorized follow-through and make remaining actions clear.
+Assume the reader returns tomorrow and sees only this reply. Show the
+before and after, even if blocked. Explain consequential deviations, your
+judgment, uncertainty that could change it and what remains. Check what
+took effect. A CLI upgrade can leave old skills installed.
 
-Lead with the outcome in chat, even if blocked. Show the before and after,
-important deviations, your judgment and the uncertainty that could change
-it. For comparisons name both approaches and check the actual baseline,
-especially when historical, rerun and matched results differ. Use
-`harness-explain` for harder comparisons. Leave routine checks in the record.
+Workers follow the outcome with a recommendation and evidence links for
+the controller. Controllers explain the combined effect and tradeoffs once.
+Name both approaches. Verify the baseline, distinguishing historical,
+rerun and matched results. Use `harness-explain` for harder comparisons.
 
-At `await_merge`, link the PR, recommend a decision and ask only for missing
-authority. If merge is authorized, continue with `harness-land`. Distinguish
-a merged change from one already released or deployed.
+At `await_merge`, link the PR and recommend a decision. Ask only for missing
+authority. With merge authorization, continue with `harness-land`.

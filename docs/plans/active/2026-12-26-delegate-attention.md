@@ -1,6 +1,7 @@
 ---
 template_version: 0.3.0
-created_at: 2026-12-26T21:29:34+08:00
+created_at: "2026-12-26T21:29:34+08:00"
+approved_at: "2026-12-26T21:29:34+08:00"
 source_type: direct_request
 source_refs: []
 size: S
@@ -35,12 +36,12 @@ problems that still matter for a thin CLI.
 
 ## Acceptance Criteria
 
-- [ ] Routine test milestones stay out of user updates. A material discovery
+- [x] Routine test milestones stay out of user updates. A material discovery
   reaches the decision owner. Both worker handoff and final delivery explain
   the change, consequence and remaining action without prior chat.
-- [ ] Neither the managed block nor the distributed skill pack grows.
+- [x] Neither the managed block nor the distributed skill pack grows.
   Both local triage guides shrink while keeping authority and rationale clear.
-- [ ] Each open issue is assessed against current behavior and use.
+- [x] Each open issue is assessed against current behavior and use.
   Changed decisions have reasons and confirmed remote state.
 
 ## Review Focus
@@ -56,13 +57,13 @@ problems that still matter for a thin CLI.
 
 ### Step 1: Focus communication on decisions and results
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Short, self-contained handoffs survive both case replays.
 - Covers: Criteria 1 and 2
 
 ### Step 2: Retire obsolete backlog scope
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The open issues reflect concrete needs and explicit decisions.
 - Covers: Criterion 3
 
