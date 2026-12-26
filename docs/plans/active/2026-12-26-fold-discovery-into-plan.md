@@ -85,10 +85,8 @@ bootstrap sync, repository validation and Go vet.
 
 ## Closeout
 
-- Archived At: 2026-12-26T23:07:13+08:00
-- Revision: 1
-- Validation: Three fresh agents chose appropriate actions in read-only scenarios. Codex and Claude refreshes from v0.7.0 matched clean installs and repeated without changes. Previews, bootstrap sync, scripts/validate-release and go vet passed.
-- Review: Independent full review passed with no findings. The reviewer repeated both upgrades.
-- Delivered: Plan covers discussion and proposals. Independent changes get separate worktrees, plans and PRs. Five managed skills remain, including Land.
-- Not Delivered: No release, downstream refresh or desktop UI test. Move personal files out of managed packages before refreshing.
-- Follow-Up Issues: NONE
+- Validation: UPDATE_REQUIRED_AFTER_REOPEN — Three fresh agents chose appropriate actions in read-only scenarios. Codex and Claude refreshes from v0.7.0 matched clean installs and repeated without changes. Previews, bootstrap sync, scripts/validate-release and go vet passed.
+- Review: UPDATE_REQUIRED_AFTER_REOPEN — Independent full review passed with no findings. The reviewer repeated both upgrades.
+- Delivered: UPDATE_REQUIRED_AFTER_REOPEN — Plan covers discussion and proposals. Independent changes get separate worktrees, plans and PRs. Five managed skills remain, including Land.
+- Not Delivered: UPDATE_REQUIRED_AFTER_REOPEN — No release, downstream refresh or desktop UI test. Move personal files out of managed packages before refreshing.
+- Follow-Up Issues: UPDATE_REQUIRED_AFTER_REOPEN — NONE

@@ -10,18 +10,21 @@ metadata:
 
 ## Understand the goal
 
-Answer factual questions directly. Check the user's proposed fix and your
-own reading against their experience, the repo, prior decisions or data.
-When the evidence settles it, give your judgment. If the user only wants
-advice, stop there. Leave tracked files and workflow state untouched.
+Check the user's proposed fix and your own reading against their experience,
+the repo, prior decisions or data. When facts settle the question, give
+your judgment directly.
+
+When important goals conflict and only the user can set the priority,
+explain the cost of each choice, recommend a path and ask one focused
+question about which goal comes first. Leave that decision to the user.
+
+For advice alone, keep the exchange in chat. Leave files and workflow
+state untouched.
 
 Show the case that separates plausible answers. A job resumes after 40 of
 100 days. A progress bar using the remaining days as its total shows 40/60.
 Recommend 40/100 for whole-job progress. Respect an explicit requirement
 to match historical reports. Use `harness-explain` if a visual helps.
-
-Ask only when the user owns a consequential tradeoff. Explain what changes
-and recommend a path. Resolve that choice before dependent details.
 
 ## Choose how to deliver
 
