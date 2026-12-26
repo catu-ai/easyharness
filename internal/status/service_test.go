@@ -1477,7 +1477,7 @@ func TestStatusIdleSurfacesNonBlockingBootstrapReminderWhenManagedAssetsAreStale
 	}
 
 	staleManagedInstructions(t, root)
-	staleManagedSkill(t, root, "harness-discovery")
+	staleManagedSkill(t, root, "harness-plan")
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if !result.OK {
@@ -1525,7 +1525,7 @@ func TestStatusIdleSurfacesReminderWhenManagedSkillsAreStale(t *testing.T) {
 		t.Fatalf("init failed: %#v", result)
 	}
 
-	staleManagedSkill(t, root, "harness-discovery")
+	staleManagedSkill(t, root, "harness-plan")
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if !result.OK {
@@ -1627,7 +1627,7 @@ func TestStatusArchivedPlanSurfacesBootstrapDriftWithoutDisplacingPublishGuidanc
 	if result := svc.Init(install.Options{}); !result.OK {
 		t.Fatalf("init failed: %#v", result)
 	}
-	staleManagedSkill(t, root, "harness-discovery")
+	staleManagedSkill(t, root, "harness-plan")
 	writePlan(t, root, "docs/plans/archived/2026-03-18-status-plan.md", func(content string) string {
 		return completeAllSteps(content, true)
 	})
@@ -1683,7 +1683,7 @@ func TestStatusBootstrapDriftInspectionWorksInDirtyDetachedWorktree(t *testing.T
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("detach worktree: %v: %s", err, output)
 	}
-	staleManagedSkill(t, root, "harness-discovery")
+	staleManagedSkill(t, root, "harness-plan")
 
 	result := status.Service{Workdir: root}.Snapshot()
 	if !result.OK || result.State.CurrentNode != "idle" {

@@ -78,8 +78,10 @@ Required fields:
 revision, and update state do not belong in tracked frontmatter.
 
 Standard plans omit `workflow_profile`. An explicitly approved `XXS`
-lightweight plan uses `workflow_profile: lightweight`. A root that coordinates
-multiple agent-owned workstreams uses `workflow_profile: coordinated`.
+lightweight plan uses `workflow_profile: lightweight`. Use
+`workflow_profile: coordinated` for parallel agent-owned changes that must
+ship together. Give independently acceptable and mergeable outcomes their
+own worktrees, plans and PRs.
 Goal-oriented work uses the standard plan until a dedicated profile is defined.
 
 ## Canonical Body

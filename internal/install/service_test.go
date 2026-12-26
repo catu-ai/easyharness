@@ -44,7 +44,7 @@ func TestInitCreatesManagedInstructionsAndSkills(t *testing.T) {
 		t.Fatalf("expected default repo skills path in managed block, got:\n%s", agentsBody)
 	}
 
-	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md"))
+	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-plan/SKILL.md"))
 	if err != nil {
 		t.Fatalf("read managed skill: %v", err)
 	}
@@ -541,7 +541,7 @@ func TestInspectRepoBootstrapDriftReportsStaleManagedInstructionsAndSkills(t *te
 		t.Fatalf("write stale AGENTS.md: %v", err)
 	}
 
-	skillPath := filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md")
+	skillPath := filepath.Join(root, ".agents/skills/harness-plan/SKILL.md")
 	skillData, err := os.ReadFile(skillPath)
 	if err != nil {
 		t.Fatalf("read skill: %v", err)
@@ -561,8 +561,8 @@ func TestInspectRepoBootstrapDriftReportsStaleManagedInstructionsAndSkills(t *te
 	if !drift.InstructionsStale {
 		t.Fatalf("expected stale managed block to be reported, got %#v", drift)
 	}
-	if len(drift.StaleManagedSkillPackages) != 1 || drift.StaleManagedSkillPackages[0] != "harness-discovery" {
-		t.Fatalf("expected stale harness-discovery package, got %#v", drift)
+	if len(drift.StaleManagedSkillPackages) != 1 || drift.StaleManagedSkillPackages[0] != "harness-plan" {
+		t.Fatalf("expected stale harness-plan package, got %#v", drift)
 	}
 }
 
@@ -623,13 +623,13 @@ func TestInspectRepoBootstrapDriftReportsMissingPackageFromInstalledManagedSet(t
 
 func TestInstallSkillsRejectsNonManagedConflicts(t *testing.T) {
 	root := t.TempDir()
-	conflictPath := filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md")
+	conflictPath := filepath.Join(root, ".agents/skills/harness-plan/SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(conflictPath), 0o755); err != nil {
 		t.Fatalf("mkdir conflict skill dir: %v", err)
 	}
 	conflictBody := strings.Join([]string{
 		"---",
-		"name: harness-discovery",
+		"name: harness-plan",
 		"description: Custom user-owned skill.",
 		"---",
 		"",
@@ -678,7 +678,7 @@ func TestUninstallSkillsRemovesManagedPackagesButLeavesCustomOnes(t *testing.T) 
 		t.Fatalf("expected uninstall success, got %#v", result)
 	}
 
-	if _, err := os.Stat(filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/harness-plan/SKILL.md")); !os.IsNotExist(err) {
 		t.Fatalf("expected managed skill removal, err=%v", err)
 	}
 	if _, err := os.Stat(customPath); err != nil {
@@ -766,7 +766,7 @@ func TestInstallInstructionsDryRunDoesNotWrite(t *testing.T) {
 
 func TestInstallSkillsRejectsExistingUnmanagedDirectoryWithoutSkillFile(t *testing.T) {
 	root := t.TempDir()
-	conflictFile := filepath.Join(root, ".agents/skills/harness-discovery/custom.txt")
+	conflictFile := filepath.Join(root, ".agents/skills/harness-plan/custom.txt")
 	if err := os.MkdirAll(filepath.Dir(conflictFile), 0o755); err != nil {
 		t.Fatalf("mkdir unmanaged dir: %v", err)
 	}
@@ -788,7 +788,7 @@ func TestSkillsUserScopeUsesCodexHomeAndUninstallsManagedPackages(t *testing.T) 
 	if !installResult.OK {
 		t.Fatalf("user-scope install failed: %#v", installResult)
 	}
-	userSkill := filepath.Join(root, "home/.codex/skills/harness-discovery/SKILL.md")
+	userSkill := filepath.Join(root, "home/.codex/skills/harness-plan/SKILL.md")
 	if _, err := os.Stat(userSkill); err != nil {
 		t.Fatalf("expected user-scope skill install, err=%v", err)
 	}
@@ -804,13 +804,13 @@ func TestSkillsUserScopeUsesCodexHomeAndUninstallsManagedPackages(t *testing.T) 
 
 func TestSkillsUserScopeRejectsNonManagedConflicts(t *testing.T) {
 	root := t.TempDir()
-	conflictPath := filepath.Join(root, "home/.codex/skills/harness-discovery/SKILL.md")
+	conflictPath := filepath.Join(root, "home/.codex/skills/harness-plan/SKILL.md")
 	if err := os.MkdirAll(filepath.Dir(conflictPath), 0o755); err != nil {
 		t.Fatalf("mkdir user-scope conflict skill dir: %v", err)
 	}
 	conflictBody := strings.Join([]string{
 		"---",
-		"name: harness-discovery",
+		"name: harness-plan",
 		"description: User-owned user-scope skill.",
 		"---",
 		"",
@@ -904,7 +904,7 @@ func TestInstallSkillsRefreshesLegacyManagedSkillWithCRLFLineEndings(t *testing.
 		t.Fatalf("initial install failed: %#v", result)
 	}
 
-	skillPath := filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md")
+	skillPath := filepath.Join(root, ".agents/skills/harness-plan/SKILL.md")
 	managed, err := os.ReadFile(skillPath)
 	if err != nil {
 		t.Fatalf("read managed skill: %v", err)
@@ -965,7 +965,7 @@ func TestInitSupportsExplicitOverrideTargetsForUnknownAgents(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err != nil {
 		t.Fatalf("expected explicit instructions file, err=%v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".claude/skills/harness-discovery/SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ".claude/skills/harness-plan/SKILL.md")); err != nil {
 		t.Fatalf("expected explicit skills dir install, err=%v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "AGENTS.md")); !os.IsNotExist(err) {
@@ -997,7 +997,7 @@ func TestInitRefreshesVersionMarkersAcrossVersionChanges(t *testing.T) {
 		t.Fatalf("expected refreshed block version marker, got:\n%s", agentsData)
 	}
 
-	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md"))
+	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-plan/SKILL.md"))
 	if err != nil {
 		t.Fatalf("read skill after refresh: %v", err)
 	}
@@ -1035,7 +1035,7 @@ func TestInitUsesStableDevVersionMarkerAcrossCommitChanges(t *testing.T) {
 		t.Fatalf("expected stable dev instructions marker, got:\n%s", agentsData)
 	}
 
-	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md"))
+	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-plan/SKILL.md"))
 	if err != nil {
 		t.Fatalf("read skill after dev init: %v", err)
 	}
@@ -1076,7 +1076,7 @@ func TestInitUsesStableDevVersionMarkerWhenDevBuildHasVersion(t *testing.T) {
 		t.Fatalf("expected dev instructions marker, got:\n%s", agentsData)
 	}
 
-	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-discovery/SKILL.md"))
+	skillData, err := os.ReadFile(filepath.Join(root, ".agents/skills/harness-plan/SKILL.md"))
 	if err != nil {
 		t.Fatalf("read skill after dev init: %v", err)
 	}
