@@ -21,12 +21,9 @@ var recordIDPattern = regexp.MustCompile(`^(ci|publish|sync)-([0-9]+)\.json$`)
 var saveState = runstate.SaveState
 
 type Service struct {
-	Workdir       string
-	Now           func() time.Time
-	AfterMutation func(Result) error
-	AfterRefresh  func(RefreshResult) error
-	AfterSuccess  func(Result)
-	RunCommand    remote.CommandRunner
+	Workdir    string
+	Now        func() time.Time
+	RunCommand remote.CommandRunner
 }
 
 type Result = contracts.EvidenceSubmitResult
@@ -81,9 +78,7 @@ func (s Service) Submit(kind string, inputBytes []byte) Result {
 		if err := writeJSONFile(recordPath, record); err != nil {
 			return errorResult("evidence submit", "Unable to persist the evidence artifact.", []CommandError{{Path: "record", Message: err.Error()}})
 		}
-		return s.finalizeMutation(successResult(planPath, kind, recordID, "Recorded CI evidence for the current archived candidate."), func() []CommandError {
-			return rollbackEvidenceMutation(recordPath)
-		})
+		return successResult(planPath, kind, recordID, "Recorded CI evidence for the current archived candidate.")
 	case "publish":
 		var input PublishInput
 		if issues := inputschema.DecodeAndValidate("inputs.evidence.publish", "input", inputBytes, &input); len(issues) > 0 {
@@ -113,9 +108,7 @@ func (s Service) Submit(kind string, inputBytes []byte) Result {
 		if err := writeJSONFile(recordPath, record); err != nil {
 			return errorResult("evidence submit", "Unable to persist the evidence artifact.", []CommandError{{Path: "record", Message: err.Error()}})
 		}
-		return s.finalizeMutation(successResult(planPath, kind, recordID, "Recorded publish evidence for the current archived candidate."), func() []CommandError {
-			return rollbackEvidenceMutation(recordPath)
-		})
+		return successResult(planPath, kind, recordID, "Recorded publish evidence for the current archived candidate.")
 	case "sync":
 		var input SyncInput
 		if issues := inputschema.DecodeAndValidate("inputs.evidence.sync", "input", inputBytes, &input); len(issues) > 0 {
@@ -146,9 +139,7 @@ func (s Service) Submit(kind string, inputBytes []byte) Result {
 		if err := writeJSONFile(recordPath, record); err != nil {
 			return errorResult("evidence submit", "Unable to persist the evidence artifact.", []CommandError{{Path: "record", Message: err.Error()}})
 		}
-		return s.finalizeMutation(successResult(planPath, kind, recordID, "Recorded sync evidence for the current archived candidate."), func() []CommandError {
-			return rollbackEvidenceMutation(recordPath)
-		})
+		return successResult(planPath, kind, recordID, "Recorded sync evidence for the current archived candidate.")
 	default:
 		return errorResult("evidence submit", "Evidence kind is invalid.", []CommandError{{
 			Path:    "kind",
@@ -198,7 +189,6 @@ func (s Service) Refresh() RefreshResult {
 	}
 	refreshed := &RefreshStatuses{}
 	warnings := make([]string, 0, 2)
-	rollbackPaths := make([]string, 0, 2)
 	var ciRecord *CIRecord
 	ciRecordPath := ""
 	var syncRecord *SyncRecord
@@ -257,19 +247,17 @@ func (s Service) Refresh() RefreshResult {
 		}
 		artifacts.CIRecordID = ciRecord.RecordID
 		refreshed.CIStatus = ciRecord.Status
-		rollbackPaths = append(rollbackPaths, ciRecordPath)
 	}
 	if syncRecord != nil {
 		if err := writeJSONFile(syncRecordPath, *syncRecord); err != nil {
 			issues := []CommandError{{Path: "sync.record", Message: err.Error()}}
-			for _, path := range rollbackPaths {
-				issues = append(issues, rollbackEvidenceMutation(path)...)
+			if ciRecord != nil {
+				issues = append(issues, rollbackEvidenceMutation(ciRecordPath)...)
 			}
 			return refreshErrorResult("Unable to persist sync evidence refresh.", issues)
 		}
 		artifacts.SyncRecordID = syncRecord.RecordID
 		refreshed.SyncStatus = syncRecord.Status
-		rollbackPaths = append(rollbackPaths, syncRecordPath)
 	}
 
 	if artifacts.CIRecordID == "" && artifacts.SyncRecordID == "" {
@@ -296,7 +284,7 @@ func (s Service) Refresh() RefreshResult {
 		nextActions = append(nextActions, syncRefreshFallbackAction())
 	}
 
-	resultOut := RefreshResult{
+	return RefreshResult{
 		OK:         true,
 		Command:    "evidence refresh",
 		Summary:    refreshSummary(artifacts),
@@ -305,7 +293,6 @@ func (s Service) Refresh() RefreshResult {
 		Warnings:   warnings,
 		NextAction: nextActions,
 	}
-	return s.finalizeRefreshMutation(resultOut, rollbackPaths)
 }
 
 func LoadLatestCI(workdir, planStem string, revision int) (*CIRecord, error) {
@@ -538,40 +525,6 @@ func refreshablePRState(state string) bool {
 	return state == "" || state == "OPEN"
 }
 
-func (s Service) finalizeMutation(result Result, rollback func() []CommandError) Result {
-	if !result.OK || s.AfterMutation == nil {
-		if result.OK && s.AfterSuccess != nil {
-			s.AfterSuccess(result)
-		}
-		return result
-	}
-	if err := s.AfterMutation(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: err.Error()}}
-		if rollback != nil {
-			issues = append(issues, rollback()...)
-		}
-		return errorResult(result.Command, "Unable to record the timeline event for the successful command result.", issues)
-	}
-	if s.AfterSuccess != nil {
-		s.AfterSuccess(result)
-	}
-	return result
-}
-
-func (s Service) finalizeRefreshMutation(result RefreshResult, rollbackPaths []string) RefreshResult {
-	if !result.OK || s.AfterRefresh == nil {
-		return result
-	}
-	if err := s.AfterRefresh(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: err.Error()}}
-		for _, path := range rollbackPaths {
-			issues = append(issues, rollbackEvidenceMutation(path)...)
-		}
-		return refreshErrorResult("Unable to record the timeline event for the successful evidence refresh.", issues)
-	}
-	return result
-}
-
 func firstCheckURL(checks []remote.CheckRun) string {
 	for _, check := range checks {
 		if strings.TrimSpace(check.Link) != "" {
@@ -738,30 +691,6 @@ func (s Service) now() time.Time {
 		return s.Now()
 	}
 	return time.Now()
-}
-
-func cloneState(state *runstate.State) *runstate.State {
-	if state == nil {
-		return nil
-	}
-	cloned := *state
-	if state.ActiveReviewRound != nil {
-		round := *state.ActiveReviewRound
-		cloned.ActiveReviewRound = &round
-	}
-	if state.FinalizeCoverage != nil {
-		coverage := *state.FinalizeCoverage
-		cloned.FinalizeCoverage = &coverage
-	}
-	if state.Reopen != nil {
-		reopen := *state.Reopen
-		cloned.Reopen = &reopen
-	}
-	if state.Land != nil {
-		land := *state.Land
-		cloned.Land = &land
-	}
-	return &cloned
 }
 
 func rollbackEvidenceMutation(recordPath string) []CommandError {

@@ -1,20 +1,16 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
-	"github.com/catu-ai/easyharness/internal/dashboard"
 	"github.com/catu-ai/easyharness/internal/evidence"
 	"github.com/catu-ai/easyharness/internal/helptopics"
 	"github.com/catu-ai/easyharness/internal/install"
@@ -25,22 +21,17 @@ import (
 	"github.com/catu-ai/easyharness/internal/review"
 	"github.com/catu-ai/easyharness/internal/runstate"
 	"github.com/catu-ai/easyharness/internal/status"
-	"github.com/catu-ai/easyharness/internal/ui"
 	versioninfo "github.com/catu-ai/easyharness/internal/version"
-	"github.com/catu-ai/easyharness/internal/watchlist"
 )
 
 type App struct {
-	Stdout      io.Writer
-	Stderr      io.Writer
-	Stdin       io.Reader
-	Now         func() time.Time
-	Getwd       func() (string, error)
-	LookupEnv   func(string) (string, bool)
-	UserHomeDir func() (string, error)
-	Version     func() versioninfo.Info
-	RunUIServer func(context.Context, ui.Server) error
-	RunCommand  remote.CommandRunner
+	Stdout     io.Writer
+	Stderr     io.Writer
+	Stdin      io.Reader
+	Now        func() time.Time
+	Getwd      func() (string, error)
+	Version    func() versioninfo.Info
+	RunCommand remote.CommandRunner
 
 	StatusSettleTimeout      time.Duration
 	StatusSettlePollInterval time.Duration
@@ -48,17 +39,12 @@ type App struct {
 
 func New(stdout, stderr io.Writer) *App {
 	return &App{
-		Stdout:      stdout,
-		Stderr:      stderr,
-		Stdin:       os.Stdin,
-		Now:         time.Now,
-		Getwd:       os.Getwd,
-		LookupEnv:   os.LookupEnv,
-		UserHomeDir: os.UserHomeDir,
-		Version:     versioninfo.Current,
-		RunUIServer: func(ctx context.Context, server ui.Server) error {
-			return server.Run(ctx)
-		},
+		Stdout:  stdout,
+		Stderr:  stderr,
+		Stdin:   os.Stdin,
+		Now:     time.Now,
+		Getwd:   os.Getwd,
+		Version: versioninfo.Current,
 	}
 }
 
@@ -89,10 +75,6 @@ func (a *App) Run(args []string) int {
 		return a.runStatus(args[1:])
 	case "repo":
 		return a.runRepo(args[1:])
-	case "dashboard":
-		return a.runDashboard(args[1:])
-	case "ui":
-		return a.runUI(args[1:])
 	case "help":
 		return a.runHelp(args[1:])
 	case "-h", "--help":
@@ -293,17 +275,11 @@ func (a *App) runEvidenceSubmit(args []string) int {
 		fmt.Fprintf(a.Stderr, "read evidence input: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := evidence.Service{
 		Workdir: workdir,
 		Now:     a.Now,
-		AfterMutation: evidenceTimelineHook(workdir, beforeStatus, recordedAt, *kind, map[string]any{
-			"kind":  *kind,
-			"input": json.RawMessage(inputBytes),
-		}),
 	}.Submit(*kind, inputBytes)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runEvidenceRefresh(args []string) int {
@@ -329,15 +305,12 @@ func (a *App) runEvidenceRefresh(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := evidence.Service{
-		Workdir:      workdir,
-		Now:          a.Now,
-		RunCommand:   a.RunCommand,
-		AfterRefresh: evidenceRefreshTimelineHook(workdir, beforeStatus, recordedAt),
+		Workdir:    workdir,
+		Now:        a.Now,
+		RunCommand: a.RunCommand,
 	}.Refresh()
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runLandEntry(args []string) int {
@@ -365,17 +338,11 @@ func (a *App) runLandEntry(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
 		Workdir: workdir,
 		Now:     a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{
-			"pr":     *prURL,
-			"commit": strings.TrimSpace(*commit),
-		}),
 	}.Land(*prURL, *commit)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runRepo(args []string) int {
@@ -767,90 +734,6 @@ func (a *App) printRepoConfigWarnings(warnings []string) {
 	}
 }
 
-func (a *App) runDashboard(args []string) int {
-	return a.runUIServerCommand("dashboard", args, func() (string, error) {
-		return "/dashboard", nil
-	})
-}
-
-func (a *App) runUI(args []string) int {
-	return a.runUIServerCommand("ui", args, func() (string, error) {
-		workdir, err := a.Getwd()
-		if err != nil {
-			return "", fmt.Errorf("resolve working directory: %w", err)
-		}
-		if err := (watchlist.Service{
-			LookupEnv:   a.LookupEnv,
-			UserHomeDir: a.UserHomeDir,
-		}).Touch(workdir); err != nil {
-			return "", fmt.Errorf("touch watchlist for current workspace: %w", err)
-		}
-		canonicalPath, err := watchlist.CanonicalWorkspacePath(workdir)
-		if err != nil {
-			return "", fmt.Errorf("resolve canonical workspace path: %w", err)
-		}
-		return fmt.Sprintf("/workspace/%s/status", dashboard.WorkspaceKey(canonicalPath)), nil
-	})
-}
-
-func (a *App) runUIServerCommand(command string, args []string, resolveOpenPath func() (string, error)) int {
-	fs := flag.NewFlagSet("harness "+command, flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
-	host := fs.String("host", "127.0.0.1", "Bind the local UI server to this host.")
-	port := fs.Int("port", 0, "Bind the local UI server to this port. Use 0 to auto-select an available port.")
-	noOpen := fs.Bool("no-open", false, "Start the local UI server without opening a browser.")
-	fs.Usage = func() {
-		fmt.Fprintf(a.Stderr, "Usage: harness %s [--host <host>] [--port <port>] [--no-open]\n", command)
-		fmt.Fprintln(a.Stderr)
-		switch command {
-		case "dashboard":
-			fmt.Fprintln(a.Stderr, "Start the local machine-local dashboard home.")
-		default:
-			fmt.Fprintln(a.Stderr, "Start the local read-only harness UI workbench for the current repository.")
-		}
-		fmt.Fprintln(a.Stderr)
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if fs.NArg() != 0 {
-		fs.Usage()
-		return 2
-	}
-	workdir, err := a.Getwd()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
-		return 1
-	}
-	openPath, err := resolveOpenPath()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "%v\n", err)
-		return 1
-	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	err = a.RunUIServer(ctx, ui.Server{
-		Workdir:     workdir,
-		Host:        *host,
-		Port:        *port,
-		Stdout:      a.Stdout,
-		Stderr:      a.Stderr,
-		OpenBrowser: !*noOpen,
-		OpenPath:    openPath,
-	})
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "run harness %s: %v\n", command, err)
-		return 1
-	}
-	return 0
-}
-
 func (a *App) runPlanTemplate(args []string) int {
 	fs := flag.NewFlagSet("harness plan template", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
@@ -1024,16 +907,11 @@ func (a *App) runPlanApprove(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
 		Workdir: workdir,
 		Now:     a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{
-			"by": strings.TrimSpace(*by),
-		}),
 	}.PlanApprove(*by)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runStatus(args []string) int {
@@ -1064,7 +942,7 @@ func (a *App) runStatus(args []string) int {
 	}
 
 	if result, settled := a.settleStatusSnapshot(workdir); !settled {
-		return a.writeJSONResultForWorkdir(workdir, result)
+		return a.writeJSONResult(result)
 	}
 	result := status.Service{
 		Workdir:       workdir,
@@ -1072,7 +950,7 @@ func (a *App) runStatus(args []string) int {
 		ObserveRemote: true,
 		RunCommand:    a.RunCommand,
 	}.Snapshot()
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) settleStatusSnapshot(workdir string) (status.Result, bool) {
@@ -1117,6 +995,20 @@ func (a *App) settleStatusSnapshot(workdir string) (status.Result, bool) {
 	return status.Result{}, true
 }
 
+func normalizeRepoPath(workdir, value string) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return ""
+	}
+	if !filepath.IsAbs(trimmed) {
+		return filepath.ToSlash(trimmed)
+	}
+	if rel, err := filepath.Rel(workdir, trimmed); err == nil && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && rel != ".." {
+		return filepath.ToSlash(rel)
+	}
+	return filepath.ToSlash(trimmed)
+}
+
 func (a *App) runReviewStart(args []string) int {
 	fs := flag.NewFlagSet("harness review start", flag.ContinueOnError)
 	fs.SetOutput(a.Stderr)
@@ -1142,14 +1034,11 @@ func (a *App) runReviewStart(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := review.Service{
-		Workdir:    workdir,
-		Now:        a.Now,
-		AfterStart: reviewStartTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{"force_full": *forceFull}),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.Start(review.StartOptions{ForceFull: *forceFull})
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runReviewSubmit(args []string) int {
@@ -1183,17 +1072,11 @@ func (a *App) runReviewSubmit(args []string) int {
 		fmt.Fprintf(a.Stderr, "read reviewer submission: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := review.Service{
 		Workdir: workdir,
 		Now:     a.Now,
-		AfterSubmit: reviewSubmitTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{
-			"by":    strings.TrimSpace(*by),
-			"input": json.RawMessage(inputBytes),
-		}),
 	}.Submit(*roundID, *by, inputBytes)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runReviewAbort(args []string) int {
@@ -1220,14 +1103,11 @@ func (a *App) runReviewAbort(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := review.Service{
-		Workdir:    workdir,
-		Now:        a.Now,
-		AfterAbort: reviewAbortTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{"round": strings.TrimSpace(*roundID)}),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.Abort(*roundID)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runExecuteStart(args []string) int {
@@ -1253,14 +1133,11 @@ func (a *App) runExecuteStart(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
-		Workdir:       workdir,
-		Now:           a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, nil),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.ExecuteStart()
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runLandComplete(args []string) int {
@@ -1286,14 +1163,11 @@ func (a *App) runLandComplete(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
-		Workdir:       workdir,
-		Now:           a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, nil),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.LandComplete()
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runArchive(args []string) int {
@@ -1319,14 +1193,11 @@ func (a *App) runArchive(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
-		Workdir:       workdir,
-		Now:           a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, nil),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.Archive()
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) runReopen(args []string) int {
@@ -1353,14 +1224,11 @@ func (a *App) runReopen(args []string) int {
 		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
 		return 1
 	}
-	recordedAt := a.Now().Format(time.RFC3339)
-	beforeStatus := readStatusSnapshot(workdir)
 	result := lifecycle.Service{
-		Workdir:       workdir,
-		Now:           a.Now,
-		AfterMutation: lifecycleTimelineHook(workdir, beforeStatus, recordedAt, map[string]any{"mode": *mode}),
+		Workdir: workdir,
+		Now:     a.Now,
 	}.Reopen(*mode)
-	return a.writeJSONResultForWorkdir(workdir, result)
+	return a.writeJSONResult(result)
 }
 
 func (a *App) resolveTimestamp(timestampValue, dateValue string) (time.Time, error) {
@@ -1406,8 +1274,6 @@ func (a *App) printRootUsage() {
 	fmt.Fprintln(a.Stderr, "  status          Summarize the current plan and local execution state")
 	fmt.Fprintln(a.Stderr, "  repo            Manage repo-level easyharness resources")
 	fmt.Fprintln(a.Stderr, "  help            Read agent-facing product guidance topics")
-	fmt.Fprintln(a.Stderr, "  dashboard       Start the local machine-local dashboard home")
-	fmt.Fprintln(a.Stderr, "  ui              Start the local read-only harness UI workbench")
 }
 
 func (a *App) printHelpUsage() {
@@ -1513,23 +1379,6 @@ func (f *stringListFlag) Set(value string) error {
 	return nil
 }
 
-func (a *App) touchWatchlist(workdir string) {
-	service := watchlist.Service{
-		LookupEnv:   a.LookupEnv,
-		UserHomeDir: a.UserHomeDir,
-		Now:         a.Now,
-	}
-	_ = service.Touch(workdir)
-}
-
-func (a *App) writeJSONResultForWorkdir(workdir string, value any) int {
-	exitCode := a.writeJSONResult(value)
-	if exitCode == 0 && watchlistTouchEnabled(value) {
-		a.touchWatchlist(workdir)
-	}
-	return exitCode
-}
-
 func (a *App) readInput(path string) ([]byte, error) {
 	if strings.TrimSpace(path) != "" {
 		return os.ReadFile(path)
@@ -1587,13 +1436,4 @@ func (a *App) writeJSONResult(value any) int {
 		}
 	}
 	return 1
-}
-
-func watchlistTouchEnabled(value any) bool {
-	switch value.(type) {
-	case evidence.Result, evidence.RefreshResult, lifecycle.Result, review.StartResult, review.SubmitResult, review.AbortResult, status.Result:
-		return true
-	default:
-		return false
-	}
 }

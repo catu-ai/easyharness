@@ -2,10 +2,10 @@ package lifecycle_test
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -422,18 +422,39 @@ func TestExecuteStartRejectsWhenStateMutationLockIsHeld(t *testing.T) {
 	}
 }
 
+// Leave the pointer readable for plan detection and the plan-local state
+// directory writable. Only the pointer's atomic replacement should fail.
+func blockCurrentPlanWrites(t *testing.T, root string) {
+	t.Helper()
+	dir := filepath.Dir(runstate.CurrentPlanPath(root))
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	if probe, err := os.CreateTemp(dir, "probe"); err == nil {
+		probe.Close()
+		t.Skip("this user can write to read-only directories")
+	} else if !os.IsPermission(err) {
+		t.Fatal(err)
+	}
+}
+
 func TestExecuteStartRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
 	root := t.TempDir()
 	activeRelPath := "docs/plans/active/2026-03-18-execute-start-rollback.md"
 	writeFile(t, filepath.Join(root, activeRelPath), buildAwaitingPlan(t, "Execute Start Rollback"))
-	currentPlanAsDir := filepath.Join(root, ".local", "harness", "current-plan.json")
-	if err := os.MkdirAll(currentPlanAsDir, 0o755); err != nil {
-		t.Fatalf("mkdir current-plan dir: %v", err)
+	if err := os.MkdirAll(runstate.PlanRuntimeDir(root, "2026-03-18-execute-start-rollback"), 0o755); err != nil {
+		t.Fatal(err)
 	}
+	blockCurrentPlanWrites(t, root)
 
 	result := lifecycle.Service{Workdir: root}.ExecuteStart()
-	if result.OK {
-		t.Fatalf("expected execute start failure, got %#v", result)
+	if result.OK || result.Summary != "Unable to update current-plan pointer." {
+		t.Fatalf("expected current-plan write failure, got %#v", result)
 	}
 
 	state, _, err := runstate.LoadState(root, "2026-03-18-execute-start-rollback")
@@ -527,6 +548,11 @@ func TestArchiveRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
 	root := t.TempDir()
 	activeRelPath := "docs/plans/active/2026-03-18-archive-smoke.md"
 	activePath := writeActiveArchiveCandidate(t, root, activeRelPath)
+	activeSupplements := filepath.Join(root, "docs/plans/active/supplements/2026-03-18-archive-smoke/spec.md")
+	writeFile(t, activeSupplements, "# draft spec\n")
+	if _, err := runstate.SaveCurrentPlan(root, activeRelPath); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
 		ExecutionStartedAt: "2026-03-18T01:55:00Z",
 		ActiveReviewRound: &runstate.ReviewRound{
@@ -539,14 +565,11 @@ func TestArchiveRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("save state: %v", err)
 	}
-	currentPlanAsDir := filepath.Join(root, ".local", "harness", "current-plan.json")
-	if err := os.MkdirAll(currentPlanAsDir, 0o755); err != nil {
-		t.Fatalf("mkdir current-plan dir: %v", err)
-	}
+	blockCurrentPlanWrites(t, root)
 
 	result := lifecycle.Service{Workdir: root}.Archive()
-	if result.OK {
-		t.Fatalf("expected archive failure, got %#v", result)
+	if result.OK || result.Summary != "Unable to update current-plan pointer." {
+		t.Fatalf("expected current-plan write failure, got %#v", result)
 	}
 	if _, err := os.Stat(activePath); err != nil {
 		t.Fatalf("expected active plan to remain after rollback, got %v", err)
@@ -558,86 +581,12 @@ func TestArchiveRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load state: %v", err)
 	}
-	if state == nil {
-		t.Fatalf("expected state rollback to preserve local state, got %#v", state)
-	}
-}
-
-func TestArchiveRestoresActivePlanWhenTimelineAppendFailsAfterCleanup(t *testing.T) {
-	root := t.TempDir()
-	activeRelPath := "docs/plans/active/2026-03-18-archive-smoke.md"
-	activePath := writeActiveArchiveCandidate(t, root, activeRelPath)
-	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
-		ExecutionStartedAt: "2026-03-18T01:55:00Z",
-		ActiveReviewRound: &runstate.ReviewRound{
-			RoundID:    "review-001-full",
-			Kind:       "full",
-			Revision:   1,
-			Aggregated: true,
-			Decision:   "pass",
-		},
-	}); err != nil {
-		t.Fatalf("save state: %v", err)
-	}
-
-	result := lifecycle.Service{
-		Workdir: root,
-		AfterMutation: func(lifecycle.Result) error {
-			return errors.New("timeline append failed")
-		},
-	}.Archive()
-	if result.OK {
-		t.Fatalf("expected archive failure, got %#v", result)
-	}
-	if _, err := os.Stat(activePath); err != nil {
-		t.Fatalf("expected active plan to be restored, got %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "docs/plans/archived/2026-03-18-archive-smoke.md")); !os.IsNotExist(err) {
-		t.Fatalf("expected archived target to be removed on rollback, got %v", err)
+	if state == nil || state.ActiveReviewRound == nil || state.FinalizeCoverage == nil {
+		t.Fatalf("expected state rollback to preserve review coverage, got %#v", state)
 	}
 	current, err := runstate.LoadCurrentPlan(root)
-	if err != nil {
-		t.Fatalf("load current plan: %v", err)
-	}
-	if current == nil || current.PlanPath != activeRelPath {
-		t.Fatalf("expected current plan pointer to be restored, got %#v", current)
-	}
-	state, _, err := runstate.LoadState(root, "2026-03-18-archive-smoke")
-	if err != nil {
-		t.Fatalf("load state: %v", err)
-	}
-	if state == nil {
-		t.Fatalf("expected state to roll back to active state, got %#v", state)
-	}
-}
-
-func TestArchiveRollbackRestoresSupplementsDirectory(t *testing.T) {
-	root := t.TempDir()
-	activeRelPath := "docs/plans/active/2026-03-18-archive-smoke.md"
-	writeActiveArchiveCandidate(t, root, activeRelPath)
-	activeSupplements := filepath.Join(root, "docs/plans/active/supplements/2026-03-18-archive-smoke/spec.md")
-	writeFile(t, activeSupplements, "# draft spec\n")
-	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
-		ExecutionStartedAt: "2026-03-18T01:55:00Z",
-		ActiveReviewRound: &runstate.ReviewRound{
-			RoundID:    "review-001-full",
-			Kind:       "full",
-			Revision:   1,
-			Aggregated: true,
-			Decision:   "pass",
-		},
-	}); err != nil {
-		t.Fatalf("save state: %v", err)
-	}
-
-	result := lifecycle.Service{
-		Workdir: root,
-		AfterMutation: func(lifecycle.Result) error {
-			return errors.New("timeline append failed")
-		},
-	}.Archive()
-	if result.OK {
-		t.Fatalf("expected archive failure, got %#v", result)
+	if err != nil || current == nil || current.PlanPath != activeRelPath {
+		t.Fatalf("expected active plan pointer, got %#v, err=%v", current, err)
 	}
 	if _, err := os.Stat(activeSupplements); err != nil {
 		t.Fatalf("expected active supplements to be restored, got %v", err)
@@ -923,168 +872,59 @@ func TestReopenMovesArchivedPlanBackToActiveAndResetsSummaries(t *testing.T) {
 	}
 }
 
-func TestReopenRestoresArchivedPlanWhenTimelineAppendFailsAfterCleanup(t *testing.T) {
-	root := t.TempDir()
-	writeActiveArchiveCandidate(t, root, "docs/plans/active/2026-03-18-archive-smoke.md")
-	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
-		ExecutionStartedAt: "2026-03-18T01:55:00Z",
-		ActiveReviewRound: &runstate.ReviewRound{
-			RoundID:    "review-001-full",
-			Kind:       "full",
-			Revision:   1,
-			Aggregated: true,
-			Decision:   "pass",
-		},
-	}); err != nil {
-		t.Fatalf("save state: %v", err)
-	}
+func TestReopenRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		removeState bool
+	}{
+		{name: "restore existing state"},
+		{name: "remove synthesized state", removeState: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			const stem = "2026-03-18-archive-smoke"
+			const archived = "docs/plans/archived/" + stem + ".md"
+			archivedPath := writeArchivedLandedPlan(t, root, archived)
+			supplement := filepath.Join(plan.SupplementsDirForPlanPath(archivedPath), "spec.md")
+			writeFile(t, supplement, "# draft spec\n")
+			if _, err := runstate.SaveCurrentPlan(root, archived); err != nil {
+				t.Fatal(err)
+			}
+			if tc.removeState {
+				if err := os.Remove(runstate.StatePath(root, stem)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, _, err := runstate.LoadState(root, stem)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blockCurrentPlanWrites(t, root)
 
-	svc := lifecycle.Service{Workdir: root}
-	archive := svc.Archive()
-	if !archive.OK {
-		t.Fatalf("archive failed: %#v", archive)
-	}
-
-	archivedRelPath := "docs/plans/archived/2026-03-18-archive-smoke.md"
-	archivedPath := filepath.Join(root, archivedRelPath)
-	reopen := lifecycle.Service{
-		Workdir: root,
-		AfterMutation: func(lifecycle.Result) error {
-			return errors.New("timeline append failed")
-		},
-	}.Reopen("finalize-fix")
-	if reopen.OK {
-		t.Fatalf("expected reopen failure, got %#v", reopen)
-	}
-	if _, err := os.Stat(archivedPath); err != nil {
-		t.Fatalf("expected archived plan to be restored, got %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "docs/plans/active/2026-03-18-archive-smoke.md")); !os.IsNotExist(err) {
-		t.Fatalf("expected reopened active target to be removed on rollback, got %v", err)
-	}
-	current, err := runstate.LoadCurrentPlan(root)
-	if err != nil {
-		t.Fatalf("load current plan: %v", err)
-	}
-	if current == nil || current.PlanPath != archivedRelPath {
-		t.Fatalf("expected current plan pointer to be restored to archived path, got %#v", current)
-	}
-	state, _, err := runstate.LoadState(root, "2026-03-18-archive-smoke")
-	if err != nil {
-		t.Fatalf("load state: %v", err)
-	}
-	if state == nil || state.ActiveReviewRound == nil || state.Reopen != nil {
-		t.Fatalf("expected state to roll back to archived review state, got %#v", state)
-	}
-}
-
-func TestReopenRollbackRestoresArchivedSupplementsDirectory(t *testing.T) {
-	root := t.TempDir()
-	writeActiveArchiveCandidate(t, root, "docs/plans/active/2026-03-18-archive-smoke.md")
-	writeFile(t, filepath.Join(root, "docs/plans/active/supplements/2026-03-18-archive-smoke/spec.md"), "# active draft\n")
-	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
-		ExecutionStartedAt: "2026-03-18T01:55:00Z",
-		ActiveReviewRound: &runstate.ReviewRound{
-			RoundID:    "review-001-full",
-			Kind:       "full",
-			Revision:   1,
-			Aggregated: true,
-			Decision:   "pass",
-		},
-	}); err != nil {
-		t.Fatalf("save state: %v", err)
-	}
-
-	svc := lifecycle.Service{Workdir: root}
-	archive := svc.Archive()
-	if !archive.OK {
-		t.Fatalf("archive failed: %#v", archive)
-	}
-
-	archivedRelPath := "docs/plans/archived/2026-03-18-archive-smoke.md"
-	archivedPath := filepath.Join(root, archivedRelPath)
-	archivedSupplements := filepath.Join(root, "docs/plans/archived/supplements/2026-03-18-archive-smoke/spec.md")
-	reopen := lifecycle.Service{
-		Workdir: root,
-		AfterMutation: func(lifecycle.Result) error {
-			return errors.New("timeline append failed")
-		},
-	}.Reopen("finalize-fix")
-	if reopen.OK {
-		t.Fatalf("expected reopen failure, got %#v", reopen)
-	}
-	if _, err := os.Stat(archivedPath); err != nil {
-		t.Fatalf("expected archived plan to be restored, got %v", err)
-	}
-	if _, err := os.Stat(archivedSupplements); err != nil {
-		t.Fatalf("expected archived supplements to be restored, got %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "docs/plans/active/supplements/2026-03-18-archive-smoke")); !os.IsNotExist(err) {
-		t.Fatalf("expected reopened active supplements directory to be removed on rollback, got %v", err)
-	}
-}
-
-func TestReopenRemovesSynthesizedStateWhenTimelineAppendFailsWithoutPriorState(t *testing.T) {
-	root := t.TempDir()
-	activeRelPath := "docs/plans/active/2026-03-18-archive-smoke.md"
-	writeActiveArchiveCandidate(t, root, activeRelPath)
-	if _, err := saveLifecycleState(t, root, "2026-03-18-archive-smoke", &runstate.State{
-		ExecutionStartedAt: "2026-03-18T01:55:00Z",
-		ActiveReviewRound: &runstate.ReviewRound{
-			RoundID:    "review-001-full",
-			Kind:       "full",
-			Revision:   1,
-			Aggregated: true,
-			Decision:   "pass",
-		},
-	}); err != nil {
-		t.Fatalf("save state: %v", err)
-	}
-
-	svc := lifecycle.Service{Workdir: root}
-	archive := svc.Archive()
-	if !archive.OK {
-		t.Fatalf("archive failed: %#v", archive)
-	}
-
-	statePath := filepath.Join(root, ".local/harness/plans/2026-03-18-archive-smoke/state.json")
-	if err := os.Remove(statePath); err != nil {
-		t.Fatalf("remove archived state: %v", err)
-	}
-
-	archivedRelPath := "docs/plans/archived/2026-03-18-archive-smoke.md"
-	archivedPath := filepath.Join(root, archivedRelPath)
-	reopen := lifecycle.Service{
-		Workdir: root,
-		AfterMutation: func(lifecycle.Result) error {
-			return errors.New("timeline append failed")
-		},
-	}.Reopen("finalize-fix")
-	if reopen.OK {
-		t.Fatalf("expected reopen failure, got %#v", reopen)
-	}
-	if _, err := os.Stat(archivedPath); err != nil {
-		t.Fatalf("expected archived plan to be restored, got %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(root, activeRelPath)); !os.IsNotExist(err) {
-		t.Fatalf("expected reopened active target to be removed on rollback, got %v", err)
-	}
-	if _, err := os.Stat(statePath); !os.IsNotExist(err) {
-		t.Fatalf("expected synthesized reopened state to be removed, got %v", err)
-	}
-	state, _, err := runstate.LoadState(root, "2026-03-18-archive-smoke")
-	if err != nil {
-		t.Fatalf("load state after failed reopen: %v", err)
-	}
-	if state != nil {
-		t.Fatalf("expected no persisted state after failed reopen rollback, got %#v", state)
-	}
-	current, err := runstate.LoadCurrentPlan(root)
-	if err != nil {
-		t.Fatalf("load current plan: %v", err)
-	}
-	if current == nil || current.PlanPath != archivedRelPath {
-		t.Fatalf("expected current plan pointer to be restored to archived path, got %#v", current)
+			result := lifecycle.Service{Workdir: root}.Reopen("finalize-fix")
+			if result.OK || result.Summary != "Unable to update current-plan pointer." {
+				t.Fatalf("expected current-plan write failure, got %#v", result)
+			}
+			for _, path := range []string{archivedPath, supplement} {
+				if _, err := os.Stat(path); err != nil {
+					t.Fatalf("expected archived file to remain: %v", err)
+				}
+			}
+			activePath := filepath.Join(root, "docs/plans/active", stem+".md")
+			for _, path := range []string{activePath, plan.SupplementsDirForPlanPath(activePath)} {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatalf("expected active target %s to be removed, got %v", path, err)
+				}
+			}
+			current, err := runstate.LoadCurrentPlan(root)
+			if err != nil || current == nil || current.PlanPath != archived {
+				t.Fatalf("expected archived plan pointer, got %#v, err=%v", current, err)
+			}
+			after, _, err := runstate.LoadState(root, stem)
+			if err != nil || !reflect.DeepEqual(after, before) {
+				t.Fatalf("expected state %#v, got %#v, err=%v", before, after, err)
+			}
+		})
 	}
 }
 
@@ -1885,16 +1725,9 @@ func TestLandCompleteRollsBackStateWhenCurrentPlanWriteFails(t *testing.T) {
 		t.Fatalf("expected land success, got %#v", land)
 	}
 
-	currentPlanPath := filepath.Join(root, ".local", "harness", "current-plan.json")
-	if err := os.Remove(currentPlanPath); err != nil {
-		t.Fatalf("remove current-plan file: %v", err)
-	}
-	if err := os.MkdirAll(currentPlanPath, 0o755); err != nil {
-		t.Fatalf("mkdir current-plan dir: %v", err)
-	}
-
+	blockCurrentPlanWrites(t, root)
 	result := svc.LandComplete()
-	if result.OK {
+	if result.OK || result.Summary != "Unable to record landed worktree state." {
 		t.Fatalf("expected land complete failure when current-plan write fails, got %#v", result)
 	}
 

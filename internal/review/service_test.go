@@ -3,7 +3,6 @@ package review_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -336,35 +335,6 @@ func TestAbortRejectsNonActiveMismatchedAndCompletedRounds(t *testing.T) {
 	stateAfter, _, _ := runstate.LoadState(root, stem)
 	if stateAfter == nil || stateAfter.ActiveReviewRound == nil || !stateAfter.ActiveReviewRound.Aggregated || stateAfter.FinalizeCoverage == nil {
 		t.Fatalf("completed abort changed review state: %#v", stateAfter)
-	}
-}
-
-func TestAbortTimelineFailureRollsBackLedgerAndState(t *testing.T) {
-	root, stem := writeExecutingPlan(t, true)
-	svc := review.Service{Workdir: root, Now: fixedNow, AfterAbort: func(review.AbortResult) error {
-		return errors.New("timeline unavailable")
-	}}
-	active := svc.Start(review.StartOptions{})
-	manifest := readManifest(t, root, stem, active.Artifacts.RoundID)
-	ledgerBefore, err := os.ReadFile(manifest.LedgerPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	result := svc.Abort(active.Artifacts.RoundID)
-	if result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "timeline" {
-		t.Fatalf("expected timeline rollback failure: %#v", result)
-	}
-	ledgerAfter, err := os.ReadFile(manifest.LedgerPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(ledgerAfter, ledgerBefore) {
-		t.Fatal("timeline failure did not restore the review ledger")
-	}
-	state, _, err := runstate.LoadState(root, stem)
-	if err != nil || state == nil || state.ActiveReviewRound == nil || state.ActiveReviewRound.RoundID != active.Artifacts.RoundID {
-		t.Fatalf("timeline failure did not restore active state: state=%#v err=%v", state, err)
 	}
 }
 

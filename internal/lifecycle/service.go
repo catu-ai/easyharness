@@ -16,10 +16,8 @@ import (
 )
 
 type Service struct {
-	Workdir       string
-	Now           func() time.Time
-	AfterMutation func(Result) error
-	AfterSuccess  func(Result)
+	Workdir string
+	Now     func() time.Time
 }
 
 type Result = contracts.LifecycleResult
@@ -36,7 +34,7 @@ type editablePlan struct {
 
 func (s Service) ExecuteStart() Result {
 	now := s.now()
-	_, doc, _, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	_, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "execute start"
 		return *errResult
@@ -56,39 +54,29 @@ func (s Service) ExecuteStart() Result {
 		}})
 	}
 
-	if state == nil {
-		state = &runstate.State{Revision: 1}
-	}
 	originalState := cloneState(state)
-	currentPlanBefore, err := runstate.LoadCurrentPlan(s.Workdir)
-	if err != nil {
-		return errorResult("execute start", "Unable to read the current-plan pointer before execution start.", []CommandError{{Path: "state", Message: err.Error()}})
+	if state == nil {
+		state = &runstate.State{}
 	}
 	alreadyStarted := strings.TrimSpace(state.ExecutionStartedAt) != ""
 	if state.Revision <= 0 {
 		state.Revision = 1
 	}
 
-	if strings.TrimSpace(state.ExecutionStartedAt) == "" {
+	if !alreadyStarted {
 		state.ExecutionStartedAt = now.Format(time.RFC3339)
 	}
 
-	savedStatePath, err := runstate.SaveState(s.Workdir, planStem, state)
+	statePath, err := runstate.SaveState(s.Workdir, planStem, state)
 	if err != nil {
 		return errorResult("execute start", "Unable to persist execution-start state.", []CommandError{{Path: "state", Message: err.Error()}})
-	}
-	if statePath == "" {
-		statePath = savedStatePath
 	}
 
 	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relCurrentPath)
 	if err != nil {
-		if originalState != nil {
-			_, _ = runstate.SaveState(s.Workdir, planStem, originalState)
-		} else {
-			_ = os.Remove(savedStatePath)
-		}
-		return errorResult("execute start", "Unable to update current-plan pointer.", []CommandError{{Path: "state", Message: err.Error()}})
+		issues := []CommandError{{Path: "state", Message: err.Error()}}
+		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
+		return errorResult("execute start", "Unable to update current-plan pointer.", issues)
 	}
 
 	summary := "Execution started for the current active plan."
@@ -102,7 +90,7 @@ func (s Service) ExecuteStart() Result {
 		currentNode = "execution/coordinate"
 		nextDescription = "Create or continue runnable subplans, integrate their shared candidate, and keep lifecycle actions on the coordinated root."
 	}
-	result := Result{
+	return Result{
 		OK:      true,
 		Command: "execute start",
 		Summary: summary,
@@ -119,13 +107,6 @@ func (s Service) ExecuteStart() Result {
 			{Command: nil, Description: nextDescription},
 		},
 	}
-	return s.finalizeMutation(result, func() []CommandError {
-		issues := restoreStateSnapshot(s.Workdir, planStem, originalState, savedStatePath)
-		if _, restoreErr := runstate.WriteCurrentPlan(s.Workdir, currentPlanBefore); restoreErr != nil {
-			issues = append(issues, CommandError{Path: "state", Message: fmt.Sprintf("rollback current-plan pointer: %v", restoreErr)})
-		}
-		return issues
-	})
 }
 
 func (s Service) PlanApprove(by string) Result {
@@ -195,7 +176,7 @@ func (s Service) PlanApprove(by string) Result {
 		facts = &Facts{Revision: revision}
 	}
 
-	result := Result{
+	return Result{
 		OK:      true,
 		Command: "plan approve",
 		Summary: summary,
@@ -212,12 +193,6 @@ func (s Service) PlanApprove(by string) Result {
 			{Command: nil, Description: "If scope changes after approval but before implementation begins, update the tracked plan and refresh the approval boundary before executing."},
 		},
 	}
-	return s.finalizeMutation(result, func() []CommandError {
-		if err := os.WriteFile(currentPath, originalContent, 0o644); err != nil {
-			return []CommandError{{Path: "plan", Message: fmt.Sprintf("rollback tracked plan approval: %v", err)}}
-		}
-		return nil
-	})
 }
 
 func (s Service) Archive() Result {
@@ -288,7 +263,6 @@ func (s Service) Archive() Result {
 	}
 	relTargetPath = filepath.ToSlash(relTargetPath)
 
-	originalState := cloneState(state)
 	nextState := cloneState(state)
 	if nextState != nil {
 		nextState.Reopen = nil
@@ -303,12 +277,11 @@ func (s Service) Archive() Result {
 
 	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath)
 	if err != nil {
-		if originalState != nil {
-			_, _ = runstate.SaveState(s.Workdir, planStem, originalState)
-		}
-		rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)
+		issues := []CommandError{{Path: "state", Message: err.Error()}}
+		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, state, statePath)...)
+		issues = append(issues, rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)...)
 		_ = os.Remove(targetPath)
-		return errorResult("archive", "Unable to update current-plan pointer.", []CommandError{{Path: "state", Message: err.Error()}})
+		return errorResult("archive", "Unable to update current-plan pointer.", issues)
 	}
 
 	nextActions := []NextAction{
@@ -344,13 +317,10 @@ func (s Service) Archive() Result {
 		NextAction: nextActions,
 	}
 	if err := os.Remove(currentPath); err != nil {
-		rollbackErrors := rollbackTransition(s.Workdir, relCurrentPath, planStem, originalState, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
+		rollbackErrors := rollbackTransition(s.Workdir, relCurrentPath, planStem, state, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
 		rollbackErrors = append([]CommandError{{Path: "path", Message: err.Error()}}, rollbackErrors...)
 		return errorResult("archive", "Unable to remove the active plan after archiving.", rollbackErrors)
 	}
-	result = s.finalizeMutation(result, func() []CommandError {
-		return rollbackTransition(s.Workdir, relCurrentPath, planStem, originalState, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
-	})
 	return result
 }
 
@@ -435,7 +405,6 @@ func (s Service) Reopen(mode string) Result {
 	}
 	relTargetPath = filepath.ToSlash(relTargetPath)
 
-	originalState := cloneState(state)
 	nextState := cloneState(state)
 	if nextState == nil {
 		nextState = &runstate.State{}
@@ -458,12 +427,11 @@ func (s Service) Reopen(mode string) Result {
 
 	currentPlanPath, err := runstate.SaveCurrentPlan(s.Workdir, relTargetPath)
 	if err != nil {
-		if originalState != nil {
-			_, _ = runstate.SaveState(s.Workdir, planStem, originalState)
-		}
-		rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)
+		issues := []CommandError{{Path: "state", Message: err.Error()}}
+		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, state, statePath)...)
+		issues = append(issues, rollbackSupplementsMove(sourceSupplementsPath, targetSupplementsPath, movedSupplements)...)
 		_ = os.Remove(targetPath)
-		return errorResult("reopen", "Unable to update current-plan pointer.", []CommandError{{Path: "state", Message: err.Error()}})
+		return errorResult("reopen", "Unable to update current-plan pointer.", issues)
 	}
 
 	currentNode := "execution/finalize/fix"
@@ -493,13 +461,10 @@ func (s Service) Reopen(mode string) Result {
 		},
 	}
 	if err := os.Remove(currentPath); err != nil {
-		rollbackErrors := rollbackTransition(s.Workdir, relCurrentPath, planStem, originalState, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
+		rollbackErrors := rollbackTransition(s.Workdir, relCurrentPath, planStem, state, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
 		rollbackErrors = append([]CommandError{{Path: "path", Message: err.Error()}}, rollbackErrors...)
 		return errorResult("reopen", "Unable to remove the archived plan after reopening.", rollbackErrors)
 	}
-	result = s.finalizeMutation(result, func() []CommandError {
-		return rollbackTransition(s.Workdir, relCurrentPath, planStem, originalState, targetPath, statePath, sourceSupplementsPath, targetSupplementsPath, movedSupplements)
-	})
 	return result
 }
 
@@ -535,13 +500,12 @@ func (s Service) Land(prURL, commit string) Result {
 			}})
 		}
 		if requestedCommit != "" && recordedCommit == "" {
-			originalState := cloneState(state)
 			state.Land.Commit = requestedCommit
 			statePath, err := runstate.SaveState(s.Workdir, planStem, state)
 			if err != nil {
 				return errorResult("land", "Unable to update land entry state.", []CommandError{{Path: "state", Message: err.Error()}})
 			}
-			result := Result{
+			return Result{
 				OK:      true,
 				Command: "land",
 				Summary: fmt.Sprintf("Recorded landed commit for the in-progress required post-merge bookkeeping of %s.", filepath.Base(currentPath)),
@@ -562,11 +526,8 @@ func (s Service) Land(prURL, commit string) Result {
 					{Command: strPtr("harness land complete"), Description: "Record required post-merge bookkeeping completion only after any necessary durable handoff and local cleanup are done."},
 				},
 			}
-			return s.finalizeMutation(result, func() []CommandError {
-				return restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)
-			})
 		}
-		return s.finalizeMutation(Result{
+		return Result{
 			OK:      true,
 			Command: "land",
 			Summary: fmt.Sprintf("Required post-merge bookkeeping is already in progress for %s.", filepath.Base(currentPath)),
@@ -586,12 +547,11 @@ func (s Service) Land(prURL, commit string) Result {
 				{Command: nil, Description: "Finish required post-merge bookkeeping and cleanup: rely on the forge merge record when it is sufficient; add a PR comment or issue update only for material unresolved, deployment, or follow-up context; then sync local branches."},
 				{Command: strPtr("harness land complete"), Description: "Record required post-merge bookkeeping completion only after any necessary durable handoff and local cleanup are done."},
 			},
-		}, nil)
+		}
 	}
 	if issues := s.landReadinessIssues(planStem, doc, state, prURL); len(issues) > 0 {
 		return errorResult("land", "Archived candidate is not ready to enter required post-merge bookkeeping.", issues)
 	}
-	originalState := cloneState(state)
 	if state == nil {
 		state = &runstate.State{}
 	}
@@ -608,7 +568,7 @@ func (s Service) Land(prURL, commit string) Result {
 		return errorResult("land", "Unable to record land entry state.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
 
-	result := Result{
+	return Result{
 		OK:      true,
 		Command: "land",
 		Summary: fmt.Sprintf("Recorded merge confirmation for %s and entered required post-merge bookkeeping.", filepath.Base(currentPath)),
@@ -629,14 +589,11 @@ func (s Service) Land(prURL, commit string) Result {
 			{Command: strPtr("harness land complete"), Description: "Record required post-merge bookkeeping completion only after any necessary durable handoff and local cleanup are done."},
 		},
 	}
-	return s.finalizeMutation(result, func() []CommandError {
-		return restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)
-	})
 }
 
 func (s Service) LandComplete() Result {
 	now := s.now()
-	currentPath, doc, _, planStem, relCurrentPath, state, statePath, release, errResult := s.loadCurrentPlan()
+	currentPath, doc, _, planStem, relCurrentPath, state, _, release, errResult := s.loadCurrentPlan()
 	if errResult != nil {
 		errResult.Command = "land complete"
 		return *errResult
@@ -655,28 +612,18 @@ func (s Service) LandComplete() Result {
 		}})
 	}
 	originalState := cloneState(state)
-	currentPlanBefore, err := runstate.LoadCurrentPlan(s.Workdir)
-	if err != nil {
-		return errorResult("land complete", "Unable to read the current-plan pointer before land completion.", []CommandError{{Path: "state", Message: err.Error()}})
-	}
 	state.Land.CompletedAt = now.Format(time.RFC3339)
-	statePath, err = runstate.SaveState(s.Workdir, planStem, state)
+	statePath, err := runstate.SaveState(s.Workdir, planStem, state)
 	if err != nil {
 		return errorResult("land complete", "Unable to persist land completion state.", []CommandError{{Path: "state", Message: err.Error()}})
 	}
 	currentPlanPath, err := runstate.SaveLandedPlan(s.Workdir, relCurrentPath, now.Format(time.RFC3339))
 	if err != nil {
-		if originalState != nil {
-			if _, rollbackErr := runstate.SaveState(s.Workdir, planStem, originalState); rollbackErr != nil {
-				return errorResult("land complete", "Unable to record landed worktree state.", []CommandError{
-					{Path: "state", Message: err.Error()},
-					{Path: "state", Message: fmt.Sprintf("rollback local state: %v", rollbackErr)},
-				})
-			}
-		}
-		return errorResult("land complete", "Unable to record landed worktree state.", []CommandError{{Path: "state", Message: err.Error()}})
+		issues := []CommandError{{Path: "state", Message: err.Error()}}
+		issues = append(issues, restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)...)
+		return errorResult("land complete", "Unable to record landed worktree state.", issues)
 	}
-	result := Result{
+	return Result{
 		OK:      true,
 		Command: "land complete",
 		Summary: fmt.Sprintf("Recorded required post-merge bookkeeping completion for %s.", filepath.Base(currentPath)),
@@ -694,13 +641,6 @@ func (s Service) LandComplete() Result {
 			{Command: nil, Description: "Start discovery or create a new plan when the next slice is ready."},
 		},
 	}
-	return s.finalizeMutation(result, func() []CommandError {
-		issues := restoreStateSnapshot(s.Workdir, planStem, originalState, statePath)
-		if _, restoreErr := runstate.WriteCurrentPlan(s.Workdir, currentPlanBefore); restoreErr != nil {
-			issues = append(issues, CommandError{Path: "state", Message: fmt.Sprintf("rollback current-plan pointer: %v", restoreErr)})
-		}
-		return issues
-	})
 }
 
 func (s Service) loadCurrentPlan() (string, *plan.Document, *editablePlan, string, string, *runstate.State, string, func(), *Result) {
@@ -930,26 +870,6 @@ func errorResult(command, summary string, errors []CommandError) Result {
 		Summary: summary,
 		Errors:  errors,
 	}
-}
-
-func (s Service) finalizeMutation(result Result, rollback func() []CommandError) Result {
-	if !result.OK || s.AfterMutation == nil {
-		if result.OK && s.AfterSuccess != nil {
-			s.AfterSuccess(result)
-		}
-		return result
-	}
-	if err := s.AfterMutation(result); err != nil {
-		issues := []CommandError{{Path: "timeline", Message: err.Error()}}
-		if rollback != nil {
-			issues = append(issues, rollback()...)
-		}
-		return errorResult(result.Command, "Unable to record the timeline event for the successful command result.", issues)
-	}
-	if s.AfterSuccess != nil {
-		s.AfterSuccess(result)
-	}
-	return result
 }
 
 func (s Service) now() time.Time {

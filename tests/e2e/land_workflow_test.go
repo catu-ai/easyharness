@@ -1,6 +1,8 @@
 package e2e_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/catu-ai/easyharness/tests/support"
@@ -13,7 +15,52 @@ const (
 )
 
 func TestLandWorkflowWithBuiltBinary(t *testing.T) {
-	workspace := support.NewWorkspace(t)
+	for _, scenario := range []string{"fresh", "malformed", "blocked"} {
+		t.Run(scenario, func(t *testing.T) {
+			workspace := support.NewWorkspace(t)
+			home := t.TempDir()
+			t.Setenv("EASYHARNESS_HOME", home)
+			runtimeDir := workspace.Path(".local/harness/plans/2026-03-23-land-workflow")
+			if err := os.MkdirAll(runtimeDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			paths := []string{filepath.Join(home, "watchlist.json"), filepath.Join(runtimeDir, "events.jsonl")}
+			const contents = "{invalid JSON"
+			for _, path := range paths {
+				switch scenario {
+				case "malformed":
+					support.WriteFixtureFile(t, path, contents, 0o600)
+				case "blocked":
+					if err := os.MkdirAll(path, 0o700); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+
+			runLandWorkflow(t, workspace)
+
+			support.RequireFileMissing(t, filepath.Join(home, ".watchlist.lock"))
+			support.RequireFileMissing(t, filepath.Join(runtimeDir, ".timeline-mutation.lock"))
+			for _, path := range paths {
+				switch scenario {
+				case "fresh":
+					support.RequireFileMissing(t, path)
+				case "malformed":
+					if got, err := os.ReadFile(path); err != nil || string(got) != contents {
+						t.Fatalf("display history changed at %s: %q, %v", path, got, err)
+					}
+				case "blocked":
+					if entries, err := os.ReadDir(path); err != nil || len(entries) != 0 {
+						t.Fatalf("blocked path changed at %s: %v, %v", path, entries, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func runLandWorkflow(t *testing.T, workspace *support.Workspace) {
+	t.Helper()
 	planRelPath := "docs/plans/active/2026-03-23-land-workflow.md"
 	planPath := workspace.Path(planRelPath)
 

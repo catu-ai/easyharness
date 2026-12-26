@@ -1,6 +1,7 @@
 package review
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -18,14 +19,32 @@ func TestSubmitRollsBackSubmissionAndDecisionWhenStateSaveFails(t *testing.T) {
 		t.Fatalf("start failed: %#v", start)
 	}
 
+	manifest, err := loadManifest(filepath.Join(runstate.ReviewRoundDir(root, stem, start.Artifacts.RoundID), "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := map[string][]byte{}
+	for _, path := range []string{manifest.LedgerPath, manifest.Assignments[0].SubmissionPath} {
+		before[path], err = os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	originalSaveState := saveState
 	saveState = func(string, string, *runstate.State) (string, error) { return "", errors.New("boom") }
 	t.Cleanup(func() { saveState = originalSaveState })
 	result := svc.Submit(start.Artifacts.RoundID, "reviewer-integrated", []byte(`{"summary":"Looks good."}`))
-	if result.OK {
-		t.Fatalf("expected submit failure: %#v", result)
+	if result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "state" {
+		t.Fatalf("expected state write failure: %#v", result)
 	}
-	if _, err := os.Stat(filepath.Join(root, ".local", "harness", "plans", stem, "reviews", start.Artifacts.RoundID, "aggregate.json")); !os.IsNotExist(err) {
+	for path, want := range before {
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("expected restored artifact %s, err=%v", path, err)
+		}
+	}
+	if _, err := os.Stat(manifest.Aggregate); !os.IsNotExist(err) {
 		t.Fatalf("decision artifact should roll back, got %v", err)
 	}
 	state, _, err := runstate.LoadState(root, stem)
@@ -54,8 +73,8 @@ func TestAbortRollsBackLedgerWhenStateSaveFails(t *testing.T) {
 	saveState = func(string, string, *runstate.State) (string, error) { return "", errors.New("boom") }
 	t.Cleanup(func() { saveState = originalSaveState })
 	result := svc.Abort(start.Artifacts.RoundID)
-	if result.OK {
-		t.Fatalf("expected abort failure: %#v", result)
+	if result.OK || len(result.Errors) == 0 || result.Errors[0].Path != "state" {
+		t.Fatalf("expected state write failure: %#v", result)
 	}
 	ledgerAfter, err := os.ReadFile(manifest.LedgerPath)
 	if err != nil {

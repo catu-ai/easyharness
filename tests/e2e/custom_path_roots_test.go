@@ -117,6 +117,8 @@ paths:
 
 	awaitMergeStatus := runStatus(t, workspace.Root)
 	assertNode(t, awaitMergeStatus, "execution/finalize/await_merge")
+	support.RequireFileMissing(t, workspace.Path("tmp/harness-runtime/plans/2026-06-07-custom-path-roots/events.jsonl"))
+	support.RequireFileMissing(t, workspace.Path("tmp/harness-runtime/plans/2026-06-07-custom-path-roots/.timeline-mutation.lock"))
 }
 
 func TestCustomPathRootsReopenWithBuiltBinary(t *testing.T) {

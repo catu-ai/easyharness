@@ -45,9 +45,9 @@ and releasing the CLI should require no frontend tooling.
 
 ## Acceptance Criteria
 
-- [ ] 1. Existing watchlist and event files stay untouched, even when malformed
+- [x] 1. Existing watchlist and event files stay untouched, even when malformed
   or inaccessible. Fresh runs create neither file nor their dedicated locks.
-- [ ] 2. Plan approval, status, execution, review and recovery, archive and
+- [x] 2. Plan approval, status, execution, review and recovery, archive and
   reopen, evidence submission and refresh, and land completion preserve their
   results and records. Core write failures still roll back related changes.
 - [ ] 3. `harness ui` and `harness dashboard` exit 2 as unknown commands and
@@ -74,7 +74,7 @@ and releasing the CLI should require no frontend tooling.
 
 ### Step 1: Separate workflow persistence from display history
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Workflow commands stop touching display files and still recover from core write failures.
 - Covers: Criteria 1 and 2.
 - Check: Run focused CLI, lifecycle, review and evidence tests with blocked display paths and injected core failures.

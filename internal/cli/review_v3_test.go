@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/catu-ai/easyharness/internal/cli"
-	"github.com/catu-ai/easyharness/internal/timeline"
 )
 
 func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
@@ -18,7 +17,6 @@ func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
 	stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
 	app := cli.New(stdout, stderr)
 	app.Getwd = func() (string, error) { return root, nil }
-	app.UserHomeDir = func() (string, error) { return t.TempDir(), nil }
 
 	if code := app.Run([]string{"execute", "start"}); code != 0 {
 		t.Fatalf("execute start failed (%d): %s", code, stderr.String())
@@ -69,10 +67,6 @@ func TestIntegratedReviewCLIStartAndSubmitCompleteRound(t *testing.T) {
 	if !submitted.OK || submitted.Command != "review submit" || submitted.Review == nil || submitted.Review.Decision != "pass" {
 		t.Fatalf("submit did not complete decision: %#v", submitted)
 	}
-	events := timeline.Service{Workdir: root}.Read()
-	if !events.OK || len(events.Events) == 0 || events.Events[len(events.Events)-1].Command != "review submit" {
-		t.Fatalf("expected submit timeline event: %#v", events)
-	}
 }
 
 func TestIntegratedReviewCLIAbortPreservesHistoryAndAllowsReplacement(t *testing.T) {
@@ -80,7 +74,6 @@ func TestIntegratedReviewCLIAbortPreservesHistoryAndAllowsReplacement(t *testing
 	stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
 	app := cli.New(stdout, stderr)
 	app.Getwd = func() (string, error) { return root, nil }
-	app.UserHomeDir = func() (string, error) { return t.TempDir(), nil }
 
 	if code := app.Run([]string{"execute", "start"}); code != 0 {
 		t.Fatalf("execute start failed (%d): %s", code, stderr.String())
@@ -114,10 +107,6 @@ func TestIntegratedReviewCLIAbortPreservesHistoryAndAllowsReplacement(t *testing
 	if !aborted.OK || aborted.Command != "review abort" {
 		t.Fatalf("unexpected abort result: %#v", aborted)
 	}
-	events := timeline.Service{Workdir: root}.Read()
-	if !events.OK || len(events.Events) == 0 || events.Events[len(events.Events)-1].Command != "review abort" {
-		t.Fatalf("expected abort timeline event: %#v", events)
-	}
 
 	stdout.Reset()
 	stderr.Reset()
@@ -144,7 +133,6 @@ func TestIntegratedReviewSubmitStillUsesSubmissionSchema(t *testing.T) {
 	stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
 	app := cli.New(stdout, stderr)
 	app.Getwd = func() (string, error) { return root, nil }
-	app.UserHomeDir = func() (string, error) { return t.TempDir(), nil }
 	if code := app.Run([]string{"execute", "start"}); code != 0 {
 		t.Fatalf("execute start failed: %s", stderr.String())
 	}

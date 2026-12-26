@@ -429,6 +429,37 @@ func TestRefreshDoesNotLeaveCIWhenSyncRecordLocationFails(t *testing.T) {
 	}
 }
 
+func TestRefreshRollsBackOnlyNewCIWhenSyncWriteFails(t *testing.T) {
+	root := t.TempDir()
+	const stem = "2026-03-21-evidence-plan"
+	relPlanPath := writeArchivedPlan(t, root, "docs/plans/archived/"+stem+".md")
+	if _, err := runstate.SaveCurrentPlan(root, relPlanPath); err != nil {
+		t.Fatal(err)
+	}
+	svc := evidence.Service{
+		Workdir:    root,
+		RunCommand: fakeRefreshCommands(`"CLEAN"`, `[{"name":"Go Test","bucket":"pass","state":"SUCCESS"}]`),
+	}
+	if result := svc.Submit("publish", []byte(`{"status":"recorded","pr_url":"https://github.com/catu-ai/easyharness/pull/99"}`)); !result.OK {
+		t.Fatalf("seed publish evidence: %#v", result)
+	}
+	if result := svc.Submit("ci", []byte(`{"status":"pending"}`)); !result.OK {
+		t.Fatalf("seed CI evidence: %#v", result)
+	}
+	// Directories are ignored when allocating record IDs, so this blocks the
+	// sync write after the new CI record has already been written.
+	if err := os.MkdirAll(filepath.Join(runstate.EvidenceKindDir(root, stem, "sync"), "sync-001.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	result := svc.Refresh()
+	if result.OK || len(result.Errors) != 1 || result.Errors[0].Path != "sync.record" {
+		t.Fatalf("expected sync write failure, got %#v", result)
+	}
+	if ci, err := evidence.LoadLatestCI(root, stem, 1); err != nil || ci == nil || ci.RecordID != "ci-001" || ci.Status != "pending" {
+		t.Fatalf("expected only the original CI record, got %#v err=%v", ci, err)
+	}
+}
+
 func TestSubmitPublishRejectsMissingPRURL(t *testing.T) {
 	root := t.TempDir()
 	relPlanPath := writeArchivedPlan(t, root, "docs/plans/archived/2026-03-21-evidence-plan.md")
