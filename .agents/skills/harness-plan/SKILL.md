@@ -1,6 +1,6 @@
 ---
 name: harness-plan
-description: Propose or revise a tracked plan and explain the decision in chat before approval. Includes coordinated subplans.
+description: Clarify a goal, test a proposed fix, decide how to split work or propose and revise a tracked plan. Use harness-execute for approved work.
 metadata:
     easyharness-managed: "true"
     easyharness-version: dev
@@ -8,22 +8,44 @@ metadata:
 
 # Harness Plan
 
-Use `harness status` and `harness plan template`. Record enough for a future
-agent to understand the problem, agreed choices, constraints, exclusions
-and why they matter. Distinguish assumptions from user decisions. Describe
-observable outcomes, the fewest useful steps and how to test them. Put the
-case most likely to expose a wrong interpretation in Review Focus.
+## Understand the goal
 
-Name options by their distinguishing behavior from the start. For a past
-baseline, recover its definition from the source. Keep the short name, what
-was held fixed and the exact reference together so later agents can reuse
-it. Flag an unresolved reference instead of guessing from the ID.
+Answer factual questions directly. Check the user's proposed fix and your
+own reading against their experience, the repo, prior decisions or data.
+When the evidence settles it, give your judgment. If the user only wants
+advice, stop there. Leave tracked files and workflow state untouched.
 
-Use the ordinary template by default. Split work at independent outcomes.
-Use `--lightweight` only with explicit approval for one low-risk XXS change.
-Use `--coordinated` for one candidate needing parallel agent-owned subplans.
-Create flat children with `--subplan` in `supplements/<root-stem>/subplans/`.
-Only the root owns approval and the candidate lifecycle, in every profile.
+Show the case that separates plausible answers. A job resumes after 40 of
+100 days. A progress bar using the remaining days as its total shows 40/60.
+Recommend 40/100 for whole-job progress. Respect an explicit requirement
+to match historical reports. Use `harness-explain` if a visual helps.
+
+Ask only when the user owns a consequential tradeoff. Explain what changes
+and recommend a path. Resolve that choice before dependent details.
+
+## Choose how to deliver
+
+Handle simple work directly. As controller, give each outcome that can be
+accepted and merged on its own a separate worktree, plan and PR. Each
+worktree has one current plan. Open visible threads when requested.
+
+Use the ordinary template by default. Use `--lightweight` only with explicit
+approval for one low-risk XXS change. Use `--coordinated` only for parallel
+agent-owned parts that must ship together. Create flat children with
+`--subplan` in `supplements/<root-stem>/subplans/`. Only the root owns
+approval and the candidate lifecycle.
+
+## Propose tracked work
+
+Run `harness status` and `harness plan template`. Carry forward the problem,
+choices, constraints, exclusions and reasons. Distinguish assumptions from
+user decisions. Describe observable outcomes, the fewest useful steps and
+how to test them. Put the case most likely to expose a wrong interpretation
+in Review Focus.
+
+Name options by what differs. Recover past baselines from the source. Keep
+the short name, what was held fixed and the exact reference together.
+Flag unresolved references instead of guessing from an ID.
 
 Steps and acceptance criteria must be achievable before finalize review.
 Keep review, archive, publish and land milestones out of both. Name deferred
@@ -31,8 +53,7 @@ work. Reserve supplements for bulky durable context. Run
 `harness plan lint <plan-path>`.
 
 In chat, show what will change, what stays the same and any surprising
-default or cost. Use a concrete example where interpretations differ.
-Resolve material disagreements. If the user explicitly delegated this
-plan decision, review it and state your judgment. Otherwise seek any
-missing approval in chat. Record approval on the root before execution.
-Revisit material changes to the agreed outcome or authority.
+default or cost. Resolve material disagreements. If the user explicitly
+delegated this plan decision, review it and state your judgment. Otherwise
+seek any missing approval in chat. Record approval on the root before
+execution. Revisit material changes to the agreed outcome or authority.

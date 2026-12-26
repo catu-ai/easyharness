@@ -171,7 +171,7 @@ func TestStatusReportsIdleWorkspace(t *testing.T) {
 	if payload.NextAction[0].Command != nil {
 		t.Fatalf("expected idle next action to be descriptive only, got %#v", payload)
 	}
-	if payload.NextAction[0].Description != "Start discovery or create a new tracked plan when the next slice is ready." {
+	if payload.NextAction[0].Description != "Use harness-plan to clarify a goal in chat or propose tracked work." {
 		t.Fatalf("expected idle handoff guidance, got %#v", payload)
 	}
 	if len(payload.Warnings) != 0 {
@@ -187,7 +187,7 @@ func TestStatusIdleReportsNonBlockingBootstrapReminderWhenManagedAssetsAreStale(
 	support.RequireNoStderr(t, initResult)
 
 	staleManagedInstructionsAtPath(t, workspace.Path("AGENTS.md"))
-	staleManagedSkillAtPath(t, workspace.Path(".agents/skills/harness-discovery/SKILL.md"))
+	staleManagedSkillAtPath(t, workspace.Path(".agents/skills/harness-plan/SKILL.md"))
 
 	result := support.Run(t, workspace.Root, "status")
 	support.RequireSuccess(t, result)
@@ -231,7 +231,7 @@ func TestStatusIdleReportsReminderWhenOnlyManagedSkillsAreStale(t *testing.T) {
 	support.RequireSuccess(t, initResult)
 	support.RequireNoStderr(t, initResult)
 
-	staleManagedSkillAtPath(t, workspace.Path(".agents/skills/harness-discovery/SKILL.md"))
+	staleManagedSkillAtPath(t, workspace.Path(".agents/skills/harness-plan/SKILL.md"))
 
 	result := support.Run(t, workspace.Root, "status")
 	support.RequireSuccess(t, result)
@@ -605,7 +605,7 @@ func TestSkillsInstallBootstrapsOnlySkills(t *testing.T) {
 	if !payload.OK || payload.Scope != "repo" || payload.Resource != "skills" {
 		t.Fatalf("unexpected skills-scope payload: %#v", payload)
 	}
-	support.RequireFileExists(t, workspace.Path(".agents/skills/harness-discovery/SKILL.md"))
+	support.RequireFileExists(t, workspace.Path(".agents/skills/harness-plan/SKILL.md"))
 	support.RequireFileMissing(t, workspace.Path("AGENTS.md"))
 }
 
@@ -646,7 +646,7 @@ func TestInitRecoversAfterMidFlightFailure(t *testing.T) {
 	support.RequireSuccess(t, initial)
 	support.RequireNoStderr(t, initial)
 
-	blockedSkillPath := workspace.Path(".agents/skills/harness-discovery/SKILL.md")
+	blockedSkillPath := workspace.Path(".agents/skills/harness-plan/SKILL.md")
 	skillData, err := os.ReadFile(blockedSkillPath)
 	if err != nil {
 		t.Fatalf("read managed skill: %v", err)
@@ -747,7 +747,7 @@ func TestInitSupportsExplicitOverrideTargetsViaCLI(t *testing.T) {
 		t.Fatalf("unexpected init override payload: %#v", payload)
 	}
 	instructionsPath := workspace.Path("CLAUDE.md")
-	skillPath := workspace.Path(".claude/skills/harness-discovery/SKILL.md")
+	skillPath := workspace.Path(".claude/skills/harness-plan/SKILL.md")
 	support.RequireFileExists(t, instructionsPath)
 	support.RequireFileExists(t, skillPath)
 	support.RequireFileMissing(t, workspace.Path("AGENTS.md"))
@@ -813,7 +813,7 @@ func TestSkillsAndInstructionsInstallSupportUserScopeViaCLI(t *testing.T) {
 	if !skillsPayload.OK || skillsPayload.Command != "repo skills install" || skillsPayload.Scope != "user" {
 		t.Fatalf("unexpected user-scope skills payload: %#v", skillsPayload)
 	}
-	support.RequireFileExists(t, filepath.Join(codexHome, "skills/harness-discovery/SKILL.md"))
+	support.RequireFileExists(t, filepath.Join(codexHome, "skills/harness-plan/SKILL.md"))
 	support.RequireFileMissing(t, workspace.Path(".agents/skills"))
 	support.RequireFileMissing(t, workspace.Path("AGENTS.md"))
 
@@ -848,7 +848,7 @@ func TestSkillsAndInstructionsInstallSupportUserScopeViaCLI(t *testing.T) {
 	})
 	support.RequireSuccess(t, instructionsUninstall)
 	support.RequireNoStderr(t, instructionsUninstall)
-	support.RequireFileMissing(t, filepath.Join(codexHome, "skills/harness-discovery/SKILL.md"))
+	support.RequireFileMissing(t, filepath.Join(codexHome, "skills/harness-plan/SKILL.md"))
 	support.RequireFileMissing(t, filepath.Join(codexHome, "AGENTS.md"))
 }
 
@@ -856,7 +856,7 @@ func TestSkillsAndInstructionsInstallSupportExplicitOverrideTargetsViaCLI(t *tes
 	workspace := support.NewWorkspace(t)
 	skillsDir := ".claude/skills"
 	instructionsFile := "CLAUDE.md"
-	skillPath := workspace.Path(filepath.Join(skillsDir, "harness-discovery/SKILL.md"))
+	skillPath := workspace.Path(filepath.Join(skillsDir, "harness-plan/SKILL.md"))
 	instructionsPath := workspace.Path(instructionsFile)
 
 	skillsInstall := support.Run(t, workspace.Root, "repo", "skills", "install", "--agent", "claude", "--dir", skillsDir)

@@ -40,9 +40,9 @@ by what the user can accept and merge independently.
 
 ## Acceptance Criteria
 
-- [ ] Fresh agents can finish a discussion without creating a plan, use
+- [x] Fresh agents can finish a discussion without creating a plan, use
   evidence to challenge an assumption, and isolate a real user decision.
-- [ ] Agents distinguish direct work, separate plans and PRs in requested
+- [x] Agents distinguish direct work, separate plans and PRs in requested
   visible threads, and a single inseparable coordinated candidate.
 - [ ] Fresh and refreshed Codex and Claude installs have Plan, Execute,
   Reviewer, Land and Explain. Refresh preserves user content, removes
@@ -62,7 +62,7 @@ by what the user can accept and merge independently.
 
 ### Step 1: Give Plan the conversation and delivery decisions
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Update managed sources, sync outputs and align docs and idle
   guidance. Exercise the choices with fresh agents.
 - Covers: Criteria 1 and 2

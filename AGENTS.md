@@ -97,10 +97,11 @@ Distinguish goals, suggestions and constraints. Test your interpretation.
 When evidence changes the decision, show an example and recommend a path.
 Respect informed choices.
 
-Handle simple work directly. Delegate independent work as useful, including
-bounded nested help unless restricted. Pass on goals, corrections, limits
-and where to report. Workers report decisions, blockers and evidence to
-the controller. Keep routine progress in the work record.
+Handle simple work directly. Give independently useful, mergeable outcomes
+separate plans and PRs. Open visible threads when requested. Delegate as
+useful, including bounded nested help unless restricted. Pass on goals,
+corrections, limits and where to report. Workers report decisions, blockers
+and evidence to the controller. Keep routine progress in the work record.
 
 Controllers decide within delegated limits and combine results. Interrupt
 only for decisions the user owns or material changes to outcome, risk or
@@ -111,7 +112,7 @@ artifact. Keep IDs for lookup.
 Start tracked work with `harness status`. Check `harness <command> --help`.
 The approved plan takes precedence over skills in `.agents/skills`.
 
-- `harness-discovery` for unclear goals and `harness-plan` for the proposal.
+- `harness-plan` to clarify a goal in chat or propose tracked work.
   Record explicit plan approval with `harness plan approve --by human`.
 - `harness-execute` through publication and verification. Before archive an
   independent reviewer uses `harness-reviewer` and submits its own judgment.

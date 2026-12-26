@@ -234,7 +234,7 @@ func TestManagedDiffRejectsObstructionsWithoutPartialOutput(t *testing.T) {
 		if strings.Contains(text, "private contents") {
 			t.Fatalf("preview followed a symlink: %s", text)
 		}
-		if _, err := os.Stat(filepath.Join(skills, "harness-discovery", "SKILL.md")); err != nil {
+		if _, err := os.Stat(filepath.Join(skills, "harness-plan", "SKILL.md")); err != nil {
 			t.Fatalf("lost a managed skill after failed preview: %v", err)
 		}
 	}

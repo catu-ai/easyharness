@@ -963,7 +963,7 @@ func buildNextActions(node string, facts *Facts, reviewCtx *reviewContext, block
 	switch node {
 	case "idle":
 		return []NextAction{
-			{Command: nil, Description: "Start discovery or create a new tracked plan when the next slice is ready."},
+			{Command: nil, Description: "Use harness-plan to clarify a goal in chat or propose tracked work."},
 		}
 	case "plan":
 		if !planApproved {
@@ -1260,7 +1260,7 @@ func idleResult(workdir string, currentPlan *runstate.CurrentPlan) Result {
 			CurrentNode: "idle",
 		},
 		NextAction: []NextAction{
-			{Command: nil, Description: "Start discovery or create a new tracked plan when the next slice is ready."},
+			{Command: nil, Description: "Use harness-plan to clarify a goal in chat or propose tracked work."},
 		},
 	}
 	if currentPlan != nil && strings.TrimSpace(currentPlan.LastLandedPlanPath) != "" {
