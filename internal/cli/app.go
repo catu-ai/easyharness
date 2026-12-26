@@ -265,7 +265,7 @@ func (a *App) runEvidenceSubmit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -299,7 +299,7 @@ func (a *App) runEvidenceRefresh(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -331,7 +331,7 @@ func (a *App) runLandEntry(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -614,7 +614,7 @@ func (a *App) runRepoConfigGet(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -647,7 +647,7 @@ func (a *App) runRepoConfigList(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -842,7 +842,7 @@ func (a *App) runPlanApprove(args []string) int {
 		return 2
 	}
 
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -874,19 +874,9 @@ func (a *App) runStatus(args []string) int {
 		return 2
 	}
 
-	workdir, err := a.workspaceDir()
-	if err != nil {
-		result := status.Result{
-			Command: "status",
-			Summary: "Unable to resolve the workspace.",
-			Errors:  []status.StatusError{{Path: "workspace", Message: err.Error()}},
-		}
-		if workdir != "" {
-			result.Summary = "Run status from the workspace root."
-			result.Artifacts = &status.Artifacts{ProjectRoot: workdir}
-			result.NextAction = []status.NextAction{{Description: err.Error()}}
-		}
-		return a.writeJSONResult(result)
+	workdir, ok := a.requireWorkspace(fs)
+	if !ok {
+		return 1
 	}
 
 	if result, settled := a.settleStatusSnapshot(workdir); !settled {
@@ -977,7 +967,7 @@ func (a *App) runReviewStart(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1009,7 +999,7 @@ func (a *App) runReviewSubmit(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1039,7 +1029,7 @@ func (a *App) runReviewAbort(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1068,7 +1058,7 @@ func (a *App) runExecuteStart(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1097,7 +1087,7 @@ func (a *App) runLandComplete(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1126,7 +1116,7 @@ func (a *App) runArchive(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}
@@ -1156,7 +1146,7 @@ func (a *App) runReopen(args []string) int {
 		fs.Usage()
 		return 2
 	}
-	workdir, ok := a.requireWorkspace()
+	workdir, ok := a.requireWorkspace(fs)
 	if !ok {
 		return 1
 	}

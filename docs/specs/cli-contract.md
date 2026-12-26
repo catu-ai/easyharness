@@ -67,7 +67,8 @@ match wins. Check the directory containing a `.git` file or directory and
 stop there. If nothing matches, use the caller's directory.
 
 When a parent owns the workspace, fail before taking a snapshot or writing.
-Identify the root and ask the caller to change directory and retry.
+Workflow commands include the root and retry guidance in the JSON error.
+Config queries print this guidance to stderr.
 `harness status` returns the absolute path in `artifacts.project_root`.
 Repo resource commands return no actions, including for previews.
 For deliberate nested initialization see [Bootstrap Install](./bootstrap-install.md#nested-workspaces).

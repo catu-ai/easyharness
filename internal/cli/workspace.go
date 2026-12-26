@@ -1,15 +1,13 @@
 package cli
 
 import (
-	"errors"
+	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
-	"github.com/catu-ai/easyharness/internal/repoconfig"
-	"github.com/catu-ai/easyharness/internal/runstate"
+	"github.com/catu-ai/easyharness/internal/contracts"
+	"github.com/catu-ai/easyharness/internal/plan"
 )
 
 // workspaceDir preserves the caller's paths. A parent root is returned only
@@ -24,59 +22,47 @@ func (a *App) workspaceDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for dir := start; ; dir = filepath.Dir(dir) {
-		found, err := hasWorkspace(dir)
-		if err != nil {
-			return "", err
-		}
-		if found && dir != start {
-			return dir, fmt.Errorf("Change directory to the workspace root %q and retry.", dir)
-		}
-		if found || filepath.Dir(dir) == dir {
-			break
-		}
-		// Both a checkout's .git directory and a linked worktree's .git
-		// file end the search. Neither chooses a workspace on its own.
-		_, err = os.Lstat(filepath.Join(dir, ".git"))
-		if err == nil {
-			break
-		}
-		if !os.IsNotExist(err) {
-			return "", err
-		}
+	root, found, err := plan.FindWorkspace(start)
+	if err != nil {
+		return "", err
+	}
+	if found && root != start {
+		return root, fmt.Errorf("Change directory to the workspace root %q and retry.", root)
 	}
 	return cwd, nil
 }
 
-func hasWorkspace(dir string) (bool, error) {
-	if _, err := os.Lstat(filepath.Join(dir, repoconfig.File)); !missingMarker(err) {
-		return err == nil, err
-	}
-	if _, err := os.Lstat(runstate.CurrentPlanPath(dir)); !missingMarker(err) {
-		return err == nil, err
-	}
-	entries, err := os.ReadDir(filepath.Join(dir, repoconfig.DefaultActivePlansRoot))
-	if err != nil && !missingMarker(err) {
-		return false, err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func missingMarker(err error) bool {
-	return os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR)
-}
-
-func (a *App) requireWorkspace() (string, bool) {
+func (a *App) requireWorkspace(fs *flag.FlagSet) (string, bool) {
 	dir, err := a.workspaceDir()
-	if err != nil {
-		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+	if err == nil {
+		return dir, true
 	}
-	return dir, err == nil
+	command := strings.TrimPrefix(fs.Name(), "harness ")
+	if dir == "" || command == "repo config get" || command == "repo config list" {
+		fmt.Fprintf(a.Stderr, "resolve working directory: %v\n", err)
+		return "", false
+	}
+	const summary = "Run this command from the workspace root."
+	next := []contracts.NextAction{{Description: err.Error()}}
+	issues := []contracts.ErrorDetail{{Path: "workspace", Message: err.Error()}}
+	switch command {
+	case "status":
+		a.writeJSONResult(contracts.StatusResult{Command: command, Summary: summary, NextAction: next, Errors: issues,
+			Artifacts: &contracts.StatusArtifacts{ProjectRoot: dir}})
+	case "review start":
+		a.writeJSONResult(contracts.ReviewStartResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	case "review submit":
+		a.writeJSONResult(contracts.ReviewSubmitResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	case "review abort":
+		a.writeJSONResult(contracts.ReviewAbortResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	case "evidence submit":
+		a.writeJSONResult(contracts.EvidenceSubmitResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	case "evidence refresh":
+		a.writeJSONResult(contracts.EvidenceRefreshResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	default:
+		a.writeJSONResult(contracts.LifecycleResult{Command: command, Summary: summary, NextAction: next, Errors: issues})
+	}
+	return "", false
 }
 
 func (a *App) repoDir(explicitTarget bool) (string, error) {

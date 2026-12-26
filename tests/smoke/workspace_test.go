@@ -79,3 +79,48 @@ func TestWorkspaceNestedConfigOnly(t *testing.T) {
 	support.RequireFileExists(t, w.Path("src/.harness/config.yaml"))
 	support.RequireFileMissing(t, w.Path("src/AGENTS.md"))
 }
+
+func TestWorkspaceRetryInConfigFreeChild(t *testing.T) {
+	w := support.NewWorkspace(t)
+	w.WriteFile(t, ".harness/config.yaml", []byte("version: 1\n"))
+	w.WriteFile(t, "child/src/main.go", nil)
+	child := w.Path("child")
+	const name = "2026-12-26-local.md"
+	const active = "docs/plans/active/" + name
+	const archived = "docs/plans/archived/" + name
+	support.RequireSuccess(t, support.Run(t, child, "plan", "template", "--size", "S", "--output", active))
+
+	checkRetry := func(want string) {
+		t.Helper()
+		rejected := support.Run(t, w.Path("child/src"), "status")
+		support.RequireExitCode(t, rejected, 1)
+		result := support.RequireJSONResult[contracts.StatusResult](t, rejected)
+		if result.Artifacts == nil || result.Artifacts.ProjectRoot == "" {
+			t.Fatalf("no workspace to retry: %s", rejected.Stdout)
+		}
+		retry := support.Run(t, result.Artifacts.ProjectRoot, "status")
+		support.RequireSuccess(t, retry)
+		if node := support.RequireJSONResult[statusResult](t, retry).State.CurrentNode; node != want {
+			t.Fatalf("retry returned %s, want %s: %s", node, want, retry.Stdout)
+		}
+	}
+	checkRetry("plan")
+
+	path := w.Path("child/" + active)
+	support.CheckAllAcceptanceCriteria(t, path)
+	support.CompleteStep(t, path, 1)
+	support.CompleteStep(t, path, 2)
+	support.CompleteCloseout(t, path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, "\n- Archived At: 2026-12-27T00:00:00Z\n- Revision: 1\n"...)
+	archivedPath := w.WriteFile(t, "child/"+archived, data)
+	w.WriteJSON(t, "child/.local/harness/current-plan.json", map[string]string{"plan_path": archived})
+	checkRetry("execution/finalize/publish")
+	support.RequireSuccess(t, support.Run(t, child, "plan", "lint", archivedPath))
+}

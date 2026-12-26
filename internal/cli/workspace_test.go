@@ -81,22 +81,38 @@ func TestWorkspaceCommandsStopBeforeUsingRelativePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"repo", "config", "get", "paths.plans.active"},
 		{"repo", "config", "refresh", "--diff"},
 		{"repo", "config", "init"},
 		{"repo", "instructions", "install", "--file", "custom.md"},
 		{"repo", "skills", "install", "--diff"},
 		{"plan", "approve", "--by", "human"},
 		{"review", "start"},
+		{"review", "submit", "--round", "test", "--by", "test", "--input", "missing.json"},
+		{"review", "abort", "--round", "test"},
+		{"evidence", "refresh"},
 		{"evidence", "submit", "--kind", "ci", "--input", "missing.json"},
 		{"land", "complete"},
 	} {
-		var output bytes.Buffer
-		app := cli.New(&output, &output)
+		var out, stderr bytes.Buffer
+		app := cli.New(&out, &stderr)
 		app.Getwd = func() (string, error) { return alias, nil }
-		if code := app.Run(args); code != 1 || !strings.Contains(output.String(), root) {
-			t.Fatalf("%v: expected guidance back to %s, got %d: %s", args, root, code, &output)
+		code := app.Run(args)
+		var result struct {
+			OK      bool                `json:"ok"`
+			Command string              `json:"command"`
+			Next    []status.NextAction `json:"next_actions"`
 		}
+		command, _, _ := strings.Cut(strings.Join(args, " "), " --")
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil || code != 1 || stderr.Len() != 0 ||
+			result.OK || result.Command != command || len(result.Next) == 0 || !strings.Contains(result.Next[0].Description, root) {
+			t.Fatalf("%v: expected JSON guidance back to %s, got %d: %s%s", args, root, code, &out, &stderr)
+		}
+	}
+	var out, stderr bytes.Buffer
+	app := cli.New(&out, &stderr)
+	app.Getwd = func() (string, error) { return src, nil }
+	if code := app.Run([]string{"repo", "config", "get", "paths.plans.active"}); code != 1 || out.Len() != 0 || !strings.Contains(stderr.String(), root) {
+		t.Fatalf("expected plain config query error, got %d: %s%s", code, &out, &stderr)
 	}
 	if entries, err := os.ReadDir(src); err != nil || len(entries) != 0 {
 		t.Fatalf("unexpected changes: %v, %v", entries, err)
