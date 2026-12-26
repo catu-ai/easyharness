@@ -142,6 +142,14 @@ func WaitForStateMutationLockRelease(workdir, planStem string, timeout, pollInte
 
 func writeJSONAtomic(path string, data []byte, perm os.FileMode) (err error) {
 	dir := filepath.Dir(path)
+	// A directory can permit rename but deny the read handle needed for sync.
+	// Acquire that handle before replacing any existing state.
+	dirFile, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer dirFile.Close()
+
 	tempFile, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
@@ -171,15 +179,7 @@ func writeJSONAtomic(path string, data []byte, perm os.FileMode) (err error) {
 		return err
 	}
 
-	dirFile, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer dirFile.Close()
-	if err := dirFile.Sync(); err != nil {
-		return err
-	}
-	return nil
+	return dirFile.Sync()
 }
 
 func acquirePlanFileLock(workdir, planStem, lockFileName, contentionMessage string) (func(), error) {

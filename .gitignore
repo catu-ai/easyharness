@@ -2,8 +2,7 @@
 dist/
 
 # Keep existing build outputs out of reviews after the browser tools are removed.
-web/node_modules/
-web/dist/
-web/.DS_Store
+web/**/node_modules/
+web/**/.DS_Store
 output/playwright/
 internal/ui/generated/build/

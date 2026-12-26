@@ -50,6 +50,21 @@ type bootstrapResult struct {
 	Warnings []string `json:"warnings"`
 }
 
+func TestExistingBrowserBuildOutputsStayIgnored(t *testing.T) {
+	ignored := []string{
+		"web/.DS_Store", "web/src/.DS_Store",
+		"web/node_modules/package/index.js", "web/src/node_modules/package/index.js",
+		"web/src/dist/index.html", "internal/ui/generated/build/index.html", "output/playwright/test.png",
+	}
+	args := []string{"git", "-c", "core.excludesFile=" + os.DevNull, "check-ignore", "--no-index"}
+	args = append(args, ignored...)
+	// A new source file must still appear in a dirty-worktree check.
+	result := support.RunCommand(t, support.RepoRoot(t), nil, append(args, "web/src/source.ts")...)
+	if result.ExitCode != 0 || result.Stdout != strings.Join(ignored, "\n")+"\n" {
+		t.Fatalf("unexpected ignored paths (exit %d): %s", result.ExitCode, result.CombinedOutput())
+	}
+}
+
 func TestHelpShowsTopLevelUsage(t *testing.T) {
 	workspace := support.NewWorkspace(t)
 

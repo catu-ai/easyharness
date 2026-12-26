@@ -466,6 +466,61 @@ func TestExecuteStartRollsBackWhenCurrentPlanWriteFails(t *testing.T) {
 	}
 }
 
+func TestExecuteStartPreservesStateWhenSyncDirectoryCannotOpen(t *testing.T) {
+	const stem = "2026-03-18-execute-start-rollback"
+	const previous = "docs/plans/archived/2026-03-17-previous.md"
+	const landedAt = "2026-03-17T15:00:00Z"
+	for _, tc := range []struct{ target, summary string }{
+		{"state", "Unable to persist execution-start state."},
+		{"pointer", "Unable to update current-plan pointer."},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "docs/plans/active", stem+".md"), buildAwaitingPlan(t, "Start"))
+			if _, err := runstate.SaveLandedPlan(root, previous, landedAt); err != nil {
+				t.Fatal(err)
+			}
+			dir := runstate.PlanRuntimeDir(root, stem)
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tc.target == "pointer" {
+				dir = runstate.RuntimeRoot(root)
+			}
+			// Creation and rename are permitted, but opening the directory for sync fails.
+			if err := os.Chmod(dir, 0o333); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(dir, 0o755); err != nil {
+					t.Error(err)
+				}
+			})
+			if probe, err := os.Open(dir); err == nil {
+				probe.Close()
+				t.Skip("this user can open write-only directories")
+			} else if !os.IsPermission(err) {
+				t.Fatal(err)
+			}
+
+			result := lifecycle.Service{Workdir: root}.ExecuteStart()
+			if result.OK || result.Summary != tc.summary {
+				t.Fatalf("expected %s write failure, got %#v", tc.target, result)
+			}
+			if state, _, err := runstate.LoadState(root, stem); err != nil || state != nil {
+				t.Fatalf("failed start left state %#v, err=%v", state, err)
+			}
+			current, err := runstate.LoadCurrentPlan(root)
+			if err != nil || current == nil || current.PlanPath != "" || current.LastLandedPlanPath != previous || current.LastLandedAt != landedAt {
+				t.Fatalf("previous handoff changed: %#v, err=%v", current, err)
+			}
+			if snapshot := (status.Service{Workdir: root}).Snapshot(); !snapshot.OK || snapshot.State.CurrentNode != "plan" {
+				t.Fatalf("failed start advanced the workflow: %#v", snapshot)
+			}
+		})
+	}
+}
+
 func TestArchiveRejectsMissingCloseoutFields(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "docs/plans/active/2026-03-18-archive-smoke.md")
