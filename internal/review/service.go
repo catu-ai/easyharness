@@ -52,9 +52,10 @@ type AbortResult = contracts.ReviewAbortResult
 type AbortArtifacts = contracts.ReviewAbortArtifacts
 
 type inferredSpec struct {
-	Kind      string
-	AnchorSHA string
-	Repair    *RepairReference
+	Kind                       string
+	AnchorSHA                  string
+	Repair                     *RepairReference
+	UnresolvedBlockingFindings []AggregateFinding
 }
 
 type completionResult struct {
@@ -335,17 +336,23 @@ func (s Service) Start(options StartOptions) StartResult {
 		}
 	}
 
+	artifacts := &StartArtifacts{
+		ProjectRoot:     s.Workdir,
+		PlanPath:        relPlanPath,
+		RoundID:         roundID,
+		ReviewedHeadSHA: candidate.HeadSHA,
+		Reviewer:        surfacedReviewAssignment(s.Workdir, assignments[0]),
+	}
+	if manifest.Repair != nil {
+		artifacts.ParentRoundID = manifest.Repair.RoundID
+		artifacts.AnchorSHA = manifest.AnchorSHA
+		artifacts.UnresolvedBlockingFindings = spec.UnresolvedBlockingFindings
+	}
 	return StartResult{
-		OK:      true,
-		Command: "review start",
-		Summary: fmt.Sprintf("Created %s review round %q.", spec.Kind, roundID),
-		Artifacts: &StartArtifacts{
-			ProjectRoot:     s.Workdir,
-			PlanPath:        relPlanPath,
-			RoundID:         roundID,
-			ReviewedHeadSHA: candidate.HeadSHA,
-			Reviewer:        surfacedReviewAssignment(s.Workdir, assignments[0]),
-		},
+		OK:        true,
+		Command:   "review start",
+		Summary:   fmt.Sprintf("Created %s review round %q.", spec.Kind, roundID),
+		Artifacts: artifacts,
 		NextAction: []NextAction{
 			{
 				Command:     nil,
@@ -1167,6 +1174,7 @@ func inferFinalizeSpec(workdir, planStem string, state *runstate.State, forceFul
 			RoundID:    coverage.TipRoundID,
 			FindingIDs: append([]string(nil), parent.Aggregate.UnresolvedFindingIDs...),
 		},
+		UnresolvedBlockingFindings: parent.Aggregate.UnresolvedBlockingFindings,
 	}, nil
 }
 
@@ -1479,15 +1487,6 @@ func writeJSONFile(path string, value any) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o644)
-}
-
-func findAssignment(manifest *Manifest, slot string) *ManifestAssignment {
-	for i := range manifest.Assignments {
-		if manifest.Assignments[i].Slot == slot {
-			return &manifest.Assignments[i]
-		}
-	}
-	return nil
 }
 
 func isBlockingSeverity(severity string) bool {

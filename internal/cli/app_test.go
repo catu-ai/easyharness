@@ -617,6 +617,33 @@ func TestInstructionsInstallCommandWritesManagedAssets(t *testing.T) {
 	}
 }
 
+func TestInstructionsDirFlagOnlyAppliesToInstall(t *testing.T) {
+	stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
+	app := cli.New(stdout, stderr)
+	root := t.TempDir()
+	app.Getwd = func() (string, error) { return root, nil }
+
+	if code := app.Run([]string{"repo", "instructions", "install", "--dir", "custom/skills"}); code != 0 {
+		t.Fatalf("install with --dir failed with %d: %s", code, stderr)
+	}
+	path := filepath.Join(root, "AGENTS.md")
+	before, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(before), "custom/skills") {
+		t.Fatalf("expected instructions to reference the requested skills directory, got %q, %v", before, err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code := app.Run([]string{"repo", "instructions", "uninstall", "--dir", "custom/skills"})
+	if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "flag provided but not defined: -dir") {
+		t.Fatalf("expected uninstall to reject --dir, got %d: %s %s", code, stdout, stderr)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("rejected uninstall should preserve the instructions file, got %q, %v", after, err)
+	}
+}
+
 func TestRepoConfigInitCommandWritesCanonicalConfig(t *testing.T) {
 	stdout := new(bytes.Buffer)
 	stderr := new(bytes.Buffer)
@@ -2761,16 +2788,6 @@ func writeCLIRepoConfig(t *testing.T, root, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatalf("write repo config: %v", err)
-	}
-}
-
-func writeCLITestFile(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatalf("mkdir test file dir: %v", err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write test file: %v", err)
 	}
 }
 

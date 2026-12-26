@@ -8,8 +8,7 @@
   and derived progression rules.
 - [Plan Schema](./plan-schema.md): compact contract for tracked `standard`,
   `lightweight`, and coordinated root-plus-subplan packages.
-- [Goal-Oriented Workflow](./goal-oriented-workflow.md): deferred v0.7.0 design
-  note; not part of the current workflow contract.
+- [Goal-Oriented Workflow](./goal-oriented-workflow.md): deferred design note.
 - [Bootstrap Install](./bootstrap-install.md): normative bootstrap resource
   model for `harness repo init`, `harness repo skills ...`,
   `harness repo instructions ...`, and `harness repo config ...`, including

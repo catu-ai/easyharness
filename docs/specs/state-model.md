@@ -93,8 +93,7 @@ Lightweight work uses the same active-plan root resolved by
 `harness repo config get paths.plans.active`, but its archived snapshot moves
 under the local runtime root resolved by
 `harness repo config get paths.local_runtime` so the workflow can stay
-lightweight for narrow low-risk changes. Goal-oriented work is deferred to
-v0.7.0 and is not a current workflow profile. Runtime trajectory,
+lightweight for narrow low-risk changes. Runtime trajectory,
 milestone timestamps, and external-fact capture also belong in the resolved
 local runtime root. There is no separate local active lightweight plan path in
 this model.
@@ -291,7 +290,6 @@ The exact transition matrix is normative in
 Workflow profiles do not add a second finalize or candidate lifecycle.
 Lightweight changes archive placement and closeout guidance. Coordinated adds
 the aggregate `execution/coordinate` node before the shared finalize phase.
-Goal-oriented execution is deferred to v0.7.0 and is not a current profile.
 
 ## Node Semantics
 

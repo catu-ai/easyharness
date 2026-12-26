@@ -29,6 +29,12 @@ func TestStartCreatesSoleIntegratedFinalizeReviewerWithPlanFocus(t *testing.T) {
 	if result.Artifacts.RoundID != "review-001-full" || result.Artifacts.ReviewedHeadSHA == "" {
 		t.Fatalf("unexpected full round: %#v", result.Artifacts)
 	}
+	encoded := jsonBytes(t, result.Artifacts)
+	for _, key := range []string{"parent_round_id", "anchor_sha", "unresolved_blocking_findings"} {
+		if bytes.Contains(encoded, []byte(`"`+key+`"`)) {
+			t.Fatalf("unexpected delta field %q in full review: %s", key, encoded)
+		}
+	}
 	reviewer := result.Artifacts.Reviewer
 	if !strings.Contains(reviewer.ReviewFocus, "state and coverage") {
 		t.Fatalf("expected automatic plan review focus: %#v", reviewer)
@@ -277,6 +283,9 @@ func TestAbortUnfinishedRoundPreservesCoverageAndAllowsReplacement(t *testing.T)
 	delta := svc.Start(review.StartOptions{})
 	if !delta.OK || !strings.HasSuffix(delta.Artifacts.RoundID, "-delta") {
 		t.Fatalf("start delta: %#v", delta)
+	}
+	if delta.Artifacts.ParentRoundID != full.Artifacts.RoundID || delta.Artifacts.AnchorSHA != full.Artifacts.ReviewedHeadSHA || len(delta.Artifacts.UnresolvedBlockingFindings) != 0 {
+		t.Fatalf("expected the clean parent and no outstanding findings: %#v", delta.Artifacts)
 	}
 
 	aborted := svc.Abort(delta.Artifacts.RoundID)

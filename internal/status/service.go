@@ -892,7 +892,7 @@ func buildSummary(node string, facts *Facts, reviewCtx *reviewContext, blockers 
 		if planApproved {
 			return "Current plan is approved and ready for execution to start."
 		}
-		return "Current plan exists, but execution is still waiting for explicit human approval."
+		return "Plan approval has not been recorded yet."
 	case "execution/coordinate":
 		if facts == nil || facts.Subplans == nil || facts.Subplans.Total == 0 {
 			return "Coordinated execution has started, but the root does not have any subplans yet."
@@ -946,7 +946,7 @@ func buildSummary(node string, facts *Facts, reviewCtx *reviewContext, blockers 
 	case "execution/finalize/publish":
 		return "Plan is archived, but external publish, CI, or sync evidence is still keeping it from merge-ready handoff."
 	case "execution/finalize/await_merge":
-		return "Plan is archived, published, and merge-ready; waiting for human merge approval."
+		return "The archived PR is ready for a merge decision."
 	case "land":
 		return "Merge has been recorded and required post-merge bookkeeping is still in progress."
 	}
@@ -967,8 +967,8 @@ func buildNextActions(node string, facts *Facts, reviewCtx *reviewContext, block
 	case "plan":
 		if !planApproved {
 			return []NextAction{
-				{Command: nil, Description: "Ask the human to approve the tracked plan before execution begins."},
-				{Command: strPtr("harness plan approve --by human"), Description: "After the human approves in chat, record that approval boundary on the tracked plan."},
+				{Command: nil, Description: "Check explicit human authorization for this plan, including any delegated decision. Ask only if missing."},
+				{Command: strPtr("harness plan approve --by human"), Description: "Record the approved decision on the tracked plan before execution."},
 				{Command: nil, Description: "If scope changed before approval, update the tracked plan first."},
 			}
 		}
@@ -1048,11 +1048,11 @@ func buildNextActions(node string, facts *Facts, reviewCtx *reviewContext, block
 					Description: "Repair or refresh the remote handoff before asking for merge approval.",
 				})
 			} else {
-				actions = append(actions, NextAction{Command: nil, Description: "Wait for explicit human approval before merging the PR."})
+				actions = append(actions, NextAction{Command: nil, Description: "Verify separate human authorization to merge this PR. Honor explicit delegation within its scope."})
 				if facts != nil && strings.TrimSpace(recordedPRURL(facts)) != "" {
 					actions = append(actions, NextAction{
 						Command:     strPtr(fmt.Sprintf("harness land --pr %s [--commit <sha>]", recordedPRURL(facts))),
-						Description: "After the PR is merged outside harness and the worktree is synced, record merge confirmation and enter required post-merge bookkeeping.",
+						Description: "Immediately after merging, record the merge before syncing or cleaning up the worktree.",
 					})
 				}
 			}

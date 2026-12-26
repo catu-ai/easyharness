@@ -49,6 +49,54 @@
       ],
       "description": "NextAction describes one concrete follow-up action that the caller should consider after reading a command result."
     },
+    "ReviewAggregateFinding": {
+      "properties": {
+        "finding_id": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string",
+          "description": "Slot is the stable reviewer slot identifier."
+        },
+        "role": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "description": "Severity is the finding severity label."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title is the short human-readable title of the finding."
+        },
+        "details": {
+          "type": "string",
+          "description": "Details is the full review finding explanation."
+        },
+        "locations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Locations optionally lists lightweight repo-relative source anchors for the finding, such as \"path/to/file.go\", \"path/to/file.go#L123\", or \"path/to/file.go#L1-L3\"."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "finding_id",
+        "slot",
+        "role",
+        "area",
+        "severity",
+        "title",
+        "details"
+      ],
+      "description": "ReviewAggregateFinding is one aggregate finding annotated with its stable identity and reviewer-assignment provenance."
+    },
     "ReviewHandle": {
       "properties": {
         "instructions": {
@@ -86,6 +134,21 @@
         "reviewed_head_sha": {
           "type": "string",
           "description": "ReviewedHeadSHA is the clean committed candidate boundary captured by the command and recorded in the review manifest."
+        },
+        "parent_round_id": {
+          "type": "string",
+          "description": "ParentRoundID identifies the review that a linked delta extends."
+        },
+        "anchor_sha": {
+          "type": "string",
+          "description": "AnchorSHA is the parent's reviewed commit for the delta comparison."
+        },
+        "unresolved_blocking_findings": {
+          "items": {
+            "$ref": "#/$defs/ReviewAggregateFinding"
+          },
+          "type": "array",
+          "description": "UnresolvedBlockingFindings lists the parent findings to resolve by ID."
         },
         "reviewer": {
           "$ref": "#/$defs/ReviewHandle",

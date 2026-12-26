@@ -88,11 +88,11 @@ func (s Service) Init(opts Options) Result {
 	}
 
 	agent := normalizeAgent(opts.Agent)
-	instructionsFile, err := s.resolveInstructionsFile(agent, ScopeRepo, opts.InstructionsFile)
+	instructionsFile, err := s.resolveInstructionsFile(agent, ScopeRepo, opts.InstructionsFile, "--instructions-file")
 	if err != nil {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", []CommandError{{Path: "instructions.file", Message: err.Error()}})
 	}
-	skillsDir, err := s.resolveSkillsDir(agent, ScopeRepo, opts.SkillsDir)
+	skillsDir, err := s.resolveSkillsDir(agent, ScopeRepo, opts.SkillsDir, "--skills-dir")
 	if err != nil {
 		return s.errorResult("repo init", ResourceBootstrap, OperationInstall, resolvedScope, agent, opts.DryRun, "Unable to resolve init targets.", []CommandError{{Path: "skills.dir", Message: err.Error()}})
 	}
@@ -198,7 +198,7 @@ func (s Service) runSkillCommand(command, operation string, opts Options) Result
 		}})
 	}
 	agent := normalizeAgent(opts.Agent)
-	targetDir, err := s.resolveSkillsDir(agent, scope, opts.SkillsDir)
+	targetDir, err := s.resolveSkillsDir(agent, scope, opts.SkillsDir, "--dir")
 	if err != nil {
 		return s.errorResult(command, ResourceSkills, operation, scope, agent, opts.DryRun, "Unable to resolve the skills target.", []CommandError{{Path: "skills.dir", Message: err.Error()}})
 	}
@@ -233,7 +233,7 @@ func (s Service) runInstructionsCommand(command, operation string, opts Options)
 		}})
 	}
 	agent := normalizeAgent(opts.Agent)
-	targetFile, err := s.resolveInstructionsFile(agent, scope, opts.InstructionsFile)
+	targetFile, err := s.resolveInstructionsFile(agent, scope, opts.InstructionsFile, "--file")
 	if err != nil {
 		return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to resolve the instructions target.", []CommandError{{Path: "instructions.file", Message: err.Error()}})
 	}
@@ -243,7 +243,7 @@ func (s Service) runInstructionsCommand(command, operation string, opts Options)
 		errs   []CommandError
 	)
 	if operation == OperationInstall {
-		skillsDir, skillsErr := s.resolveSkillsDir(agent, scope, opts.SkillsDir)
+		skillsDir, skillsErr := s.resolveSkillsDir(agent, scope, opts.SkillsDir, "--dir")
 		if skillsErr != nil {
 			return s.errorResult(command, ResourceInstructions, operation, scope, agent, opts.DryRun, "Unable to resolve the instructions target.", []CommandError{{Path: "skills.dir", Message: skillsErr.Error()}})
 		}
@@ -260,7 +260,7 @@ func (s Service) runInstructionsCommand(command, operation string, opts Options)
 	return s.successResultWithWarnings(command, ResourceInstructions, operation, scope, agent, opts.DryRun, writes, s.repoConfigWarnings(scope))
 }
 
-func (s Service) resolveSkillsDir(agent, scope, override string) (string, error) {
+func (s Service) resolveSkillsDir(agent, scope, override, flag string) (string, error) {
 	if strings.TrimSpace(override) != "" {
 		return s.resolvePath(override), nil
 	}
@@ -275,11 +275,11 @@ func (s Service) resolveSkillsDir(agent, scope, override string) (string, error)
 		}
 		return filepath.Join(home, "skills"), nil
 	default:
-		return "", fmt.Errorf("agent %q requires an explicit --dir override for skills", agent)
+		return "", fmt.Errorf("agent %q requires an explicit %s override for skills", agent, flag)
 	}
 }
 
-func (s Service) resolveInstructionsFile(agent, scope, override string) (string, error) {
+func (s Service) resolveInstructionsFile(agent, scope, override, flag string) (string, error) {
 	if strings.TrimSpace(override) != "" {
 		return s.resolvePath(override), nil
 	}
@@ -294,7 +294,7 @@ func (s Service) resolveInstructionsFile(agent, scope, override string) (string,
 		}
 		return filepath.Join(home, "AGENTS.md"), nil
 	default:
-		return "", fmt.Errorf("agent %q requires an explicit --file override for instructions", agent)
+		return "", fmt.Errorf("agent %q requires an explicit %s override for instructions", agent, flag)
 	}
 }
 

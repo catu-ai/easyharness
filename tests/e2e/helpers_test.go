@@ -3,7 +3,6 @@ package e2e_test
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -62,11 +61,17 @@ type reviewStartResult struct {
 	OK        bool   `json:"ok"`
 	Command   string `json:"command"`
 	Artifacts struct {
-		ProjectRoot     string        `json:"project_root"`
-		PlanPath        string        `json:"plan_path"`
-		RoundID         string        `json:"round_id"`
-		ReviewedHeadSHA string        `json:"reviewed_head_sha"`
-		Reviewer        *reviewHandle `json:"reviewer"`
+		ProjectRoot                string        `json:"project_root"`
+		PlanPath                   string        `json:"plan_path"`
+		RoundID                    string        `json:"round_id"`
+		ReviewedHeadSHA            string        `json:"reviewed_head_sha"`
+		Reviewer                   *reviewHandle `json:"reviewer"`
+		AnchorSHA                  string        `json:"anchor_sha"`
+		ParentRoundID              string        `json:"parent_round_id"`
+		UnresolvedBlockingFindings []struct {
+			FindingID string `json:"finding_id"`
+			Details   string `json:"details"`
+		} `json:"unresolved_blocking_findings"`
 	} `json:"artifacts"`
 	NextAction []struct {
 		Command     *string `json:"command"`
@@ -295,23 +300,6 @@ func assertNode(t *testing.T, status statusResult, want string) {
 	}
 }
 
-func assertRawStateJSONOmitsKeys(t *testing.T, path string, keys ...string) {
-	t.Helper()
-	var payload map[string]any
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read raw state json: %v", err)
-	}
-	if err := json.Unmarshal(data, &payload); err != nil {
-		t.Fatalf("parse raw state json: %v", err)
-	}
-	for _, key := range keys {
-		if _, ok := payload[key]; ok {
-			t.Fatalf("expected raw state json to omit %q, got %#v", key, payload)
-		}
-	}
-}
-
 func submitReview(t *testing.T, workspace *support.Workspace, roundID, reviewer, summary string, findings []map[string]any, resolutions []map[string]any) submitResult {
 	t.Helper()
 
@@ -386,19 +374,6 @@ func startReviewRound(t *testing.T, workspace *support.Workspace, forceFull bool
 		t.Fatalf("expected one integrated reviewer handoff, got %#v", payload.Artifacts)
 	}
 	return payload
-}
-
-func currentWorkspaceHead(t *testing.T, root string) string {
-	t.Helper()
-
-	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
-		if os.IsNotExist(err) {
-			return "anchor-sha"
-		}
-		t.Fatalf("stat .git: %v", err)
-	}
-
-	return resolveWorkspaceRevision(t, root, "HEAD")
 }
 
 func resolveWorkspaceRevision(t *testing.T, root, revision string) string {

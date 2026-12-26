@@ -534,7 +534,10 @@ func (a *App) runInstructionsCommand(name string, args []string, installOp bool)
 	scope := fs.String("scope", install.ScopeRepo, "Instructions scope: repo or user.")
 	agent := fs.String("agent", "", "Agent profile name used for default targets. Defaults to codex.")
 	file := fs.String("file", "", "Override the instructions target file.")
-	dir := fs.String("dir", "", "Override the paired skills directory used when rendering the managed block.")
+	var skillsDir string
+	if installOp {
+		fs.StringVar(&skillsDir, "dir", "", "Override the paired skills directory used when rendering the managed block.")
+	}
 	dryRun := fs.Bool("dry-run", false, "Show the planned changes without writing files.")
 	fs.Usage = func() {
 		if installOp {
@@ -549,18 +552,7 @@ func (a *App) runInstructionsCommand(name string, args []string, installOp bool)
 			fmt.Fprintln(a.Stderr, "Remove the easyharness-managed bootstrap block from the target instructions file.")
 		}
 		fmt.Fprintln(a.Stderr)
-		fmt.Fprintf(a.Stderr, "  -agent string\n")
-		fmt.Fprintln(a.Stderr, "        Agent profile name used for default targets. Defaults to codex.")
-		fmt.Fprintf(a.Stderr, "  -dry-run\n")
-		fmt.Fprintln(a.Stderr, "        Show the planned changes without writing files.")
-		fmt.Fprintf(a.Stderr, "  -file string\n")
-		fmt.Fprintln(a.Stderr, "        Override the instructions target file.")
-		if installOp {
-			fmt.Fprintf(a.Stderr, "  -dir string\n")
-			fmt.Fprintln(a.Stderr, "        Override the paired skills directory used when rendering the managed block.")
-		}
-		fmt.Fprintf(a.Stderr, "  -scope string\n")
-		fmt.Fprintf(a.Stderr, "        Instructions scope: %s or %s. (default %q)\n", install.ScopeRepo, install.ScopeUser, install.ScopeRepo)
+		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -578,7 +570,7 @@ func (a *App) runInstructionsCommand(name string, args []string, installOp bool)
 		return 1
 	}
 	service := install.Service{Workdir: workdir}
-	opts := install.Options{Scope: *scope, Agent: *agent, SkillsDir: *dir, InstructionsFile: *file, DryRun: *dryRun}
+	opts := install.Options{Scope: *scope, Agent: *agent, SkillsDir: skillsDir, InstructionsFile: *file, DryRun: *dryRun}
 	if installOp {
 		return a.writeJSONResult(service.InstallInstructions(opts))
 	}
