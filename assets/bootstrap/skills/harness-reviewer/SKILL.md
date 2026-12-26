@@ -12,6 +12,9 @@ substitute satisfy the plan but fail the user? Show a concrete case. Separate
 an inferred preference from a firm constraint. Report material conflicts with
 the approved scope to the controller.
 
+For comparisons, verify the baseline behind the claimed difference. Can a
+reader tell what each option does from the result or figure alone?
+
 Cover the whole candidate and every Review Focus item. Check the approved
 goal, decisions, scope and acceptance, success and failure paths, state and
 permissions, test evidence, consistency of code, schemas, user and agent

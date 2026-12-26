@@ -13,6 +13,7 @@ its successful submission counts. Advisors report to the reviewer. Check
 
 Repair blocking findings, test and commit. Repeat `harness review start` for
 the inferred linked delta. Use `--full` when scope, design or risk invalidates
-prior coverage. If ancestry breaks with unresolved findings, restore it or
-explicitly replace the full review without losing those obligations. Archive
-requires passing coverage of the complete candidate.
+prior coverage. If a history rewrite breaks ancestry with unresolved findings,
+restore it or get an explicit human request for a replacement full review.
+Carry the open findings into that handoff. Archive requires passing coverage
+of the complete candidate.

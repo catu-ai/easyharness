@@ -17,6 +17,8 @@ Open with what a reader can now do or what the evidence rules out. Identify
 a proposal or docs-only change up front. Show the most revealing example,
 before/after measurement or failure case with its conditions. Put costs,
 exceptions and action the reader must take beside the claim they qualify.
+Name both approaches in plain language so the comparison survives outside
+the thread. Keep exact identifiers beside a description or in a source link.
 
 Omit routine test and review checklists, file inventories and process logs.
 Keep required repository details. If the PR is the lightweight breadcrumb,

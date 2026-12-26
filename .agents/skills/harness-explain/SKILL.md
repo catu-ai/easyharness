@@ -20,6 +20,12 @@ Label proposals, simulations and observations where they appear. Ground
 measurements in their source, units and conditions. Show missing data as
 unknown. Keep the key comparison visible without interaction.
 
+Make each chart, table and selectable view readable in isolation. Label
+both sides with short descriptions of what differs, including the baseline.
+For example, use “fixed timeout” and “timeout based on recent latency”.
+Keep exact IDs in a source note or expandable detail. A screenshot should
+still make sense without the chat, a glossary or hover text.
+
 Use the host's inline visual support when available. For standalone output
 or a text-only host, link a single HTML file under the runtime directory
 from `harness repo config get paths.local_runtime`. Include only the data

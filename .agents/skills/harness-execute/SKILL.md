@@ -47,6 +47,10 @@ and consequences they might miss. Give your assessment, including what you'd
 do differently when useful. Keep routine checks in the record. Use
 `harness-explain` for harder comparisons.
 
+When returning with results, briefly reintroduce both approaches and the
+decisive difference. Check which baseline the numbers actually use. Distinguish
+a historical result, a rerun and a matched comparison when they differ.
+
 Distinguish what was proposed, implemented, merged or deployed. At
 `await_merge`, link the PR, recommend a decision and identify any approval
 still needed. The message should stand alone even if the user never opens it.

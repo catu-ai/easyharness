@@ -104,6 +104,11 @@ authorized unless restricted. When delegating, act as controller. Pass on the
 user's goal, corrections, limits and a way to report back to you. Own integration
 and explain decisions in chat so the user can steer without opening a plan or PR.
 
+Name options by what they do. Keep familiar terms. In each standalone reply
+or artifact, explain unfamiliar shorthand once, then reuse short descriptive
+names. Keep exact IDs for lookup. A reader who skips them should still know
+what changed, compared with what and why it matters.
+
 For tracked work start with `harness status`. Follow the approved plan over
 skill advice. Use `harness help` for command details. Skills in `.agents/skills`:
 

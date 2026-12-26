@@ -14,14 +14,20 @@ and why they matter. Distinguish assumptions from user decisions. Describe
 observable outcomes, the fewest useful steps and how to test them. Put the
 case most likely to expose a wrong interpretation in Review Focus.
 
+Name options by their distinguishing behavior from the start. For a past
+baseline, recover its definition from the source. Keep the short name, what
+was held fixed and the exact reference together so later agents can reuse
+it. Flag an unresolved reference instead of guessing from the ID.
+
 Use the ordinary template by default. Ask about splitting an XXL proposal.
 Use `--lightweight` only with explicit approval for one low-risk XXS change.
 Use `--coordinated` for one candidate needing parallel agent-owned subplans.
 Create flat children with `--subplan` in `supplements/<root-stem>/subplans/`.
 Only the root owns approval and the candidate lifecycle, in every profile.
 
-Keep review, archive, publish and land out of implementation steps. Name
-deferred work. Reserve supplements for bulky durable context. Run
+Steps and acceptance criteria must be achievable before finalize review.
+Keep review, archive, publish and land milestones out of both. Name deferred
+work. Reserve supplements for bulky durable context. Run
 `harness plan lint <plan-path>`.
 
 In chat, show what will change, what stays the same and any surprising

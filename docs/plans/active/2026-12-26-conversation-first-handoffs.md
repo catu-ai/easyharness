@@ -25,6 +25,9 @@ The user can steer the work without reading a plan, diff or PR.
   tradeoff unless new evidence changes its consequences.
 - Show the intended outcome and surprising defaults before work starts.
   Resolve what the evidence can. Ask only for a decision that still matters.
+- The user clarified that results often arrive long after options were named.
+  Describe both sides of a comparison in each standalone handoff and visual.
+  Keep exact identifiers for lookup and verify what the baseline represents.
 - Assume the user may then be away. Within the grant, choose the best
   reversible path that preserves intent and disclose the choice at handoff.
   If a tradeoff exceeds the grant, isolate it, finish everything else and
