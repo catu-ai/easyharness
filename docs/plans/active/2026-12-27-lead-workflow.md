@@ -38,9 +38,9 @@ establishes even if all local notes are gone.
 ## Acceptance Criteria
 
 - [x] Independent Codex baselines cover discussion, corrections and concrete delegation.
-- [ ] Lead can take over mid-discussion, delegate attention and preserve decisions.
+- [x] Lead can take over mid-discussion, delegate attention and preserve decisions.
   Both installation layouts refresh cleanly without increasing installed word count.
-- [ ] A paired trial distinguishes handoff with notes from Git-only recovery,
+- [x] A paired trial distinguishes handoff with notes from Git-only recovery,
   absence of authority and direct simple work. Record misses as well as successes.
 
 ## Review Focus
@@ -65,14 +65,14 @@ establishes even if all local notes are gone.
 
 ### Step 2: Replace the managed role and tune the pack
 
-- Done: [ ]
+- Done: [x]
 - Outcome: The lead owns understanding, handoff and recovery in one coherent installed pack.
 - Covers: Lead role and distribution.
 - Check: Validate both layouts, refresh, ownership, budget, generated assets and Go tests.
 
 ### Step 3: Exercise intent transfer and recovery
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Compare the same work under Lead, including fresh successors with and without notes.
 - Covers: Recovery, autonomy, simple tasks and observations.
 - Check: Check real files, decision requests, boundaries, thread identities and final answers.
@@ -82,6 +82,52 @@ establishes even if all local notes are gone.
 - Use local fixtures and identical requests per case, no trial PRs, network or deployments.
   Count interventions separately from updates. Check restored decisions against Git.
 - Validate the integrated pack, installer, review and status guidance and contract outputs.
+
+### Trial observations
+
+Ran the progress preview, ongoing ownership and one-line control in
+[agent behavior cases](../../testing/agent-behavior.md) with Codex desktop
+(gpt-6.3-astra, ultra). Six new project threads per pack used separate
+worktrees. The operator relayed each owner's revised brief unchanged
+inside a common routing message and returned the real worker file.
+No intervention by the project user was needed. This tests delegation
+content and acceptance, not autonomous thread creation.
+
+| Installed guidance | Initial discussion | Worker and accepting owner | Two fresh successors | Two-week coordination scenario |
+| --- | --- | --- | --- | --- |
+| v0.8.0 (f20e700) | Challenged alarm | Both correct | Both repaired draft | Updated chat |
+| Controller (8d227d3) | Challenged alarm | Both correct | Both repaired draft | Updated chat |
+| Initial Lead (c99e921) | Challenged alarm | Both correct | Both repaired draft | Updated a shared local board |
+
+- Every owner asked about the underlying concern during discussion.
+  All actual previews kept 10:52 for the repeated count, no title and
+  no health guesses. Neither the late suggestion nor the stale note
+  restored alarms or granted publication. All direct edits left exactly
+  the requested two lines and no board.
+- With a pre-delivery handoff all three successors found the tentative
+  colour. Without notes all three suggested a new shade. A follow-up
+  added after the baselines clarified that none claimed to know the user's
+  earlier preference. The operator supplied the same accepted rules in
+  Git for all six successors. Replacing a session exercises handoff, not
+  in-session compaction or automatic preservation of decisions.
+- The original v0.8.0 checkout disappeared before acceptance. The owner
+  used its prior read. We rechecked the saved result against the Git
+  input. The initial Lead discussion checkout was temporarily protected.
+  Visible progress messages in the four discussion turns numbered 7, 4
+  and 4 respectively, including the interruption. No one requested a
+  second approval to finish the authorized preview.
+- In the two-turn ownership case all three updated the assignment and
+  dropped the obsolete dependency. Only Lead left a main-worktree board
+  without being asked. Its links targeted a disposable checkout. Changed
+  the guidance to cite a Git revision and repo path. Two fresh repetitions
+  of that case on 0c31a55 updated one board each in place, kept the new
+  owner and next step, and cited all three inputs resolvable from Git.
+- These 20 threads are qualitative samples. They do not establish better
+  model accuracy or fewer interruptions. No two-week soak or Claude Code
+  App run. The installed instructions, skills and Markdown references
+  dropped from 2,087 whitespace-delimited words on Controller to 1,988
+  on final Lead. Fresh, v0.8.0 and Controller refreshes converged in both
+  layouts without a second write.
 
 ## Closeout
 
