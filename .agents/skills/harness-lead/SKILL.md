@@ -25,9 +25,9 @@ Allow bounded help unless restricted. Arrange to receive results directly.
 For sustained work keep a short kanban per topic. Where permitted use
 `leads/<topic>/` in the main worktree's configured runtime (first worktree
 in `git worktree list --porcelain` for ordinary clones). Update each item
-in place with its owner, next action, blocker and links. Isolate user asks.
-Note decisions as they change, why and when to reconsider. Distinguish
-tentative ideas. Link details as needed. Record durable decisions in Git.
+in place with owner, next action and blocker. Capture decisions as they
+change, why and when to reconsider. Separate ideas from user decisions.
+Cite sources by Git revision and repo path. Keep durable decisions in Git.
 
 On resumption check Git, PRs, owners and current instructions. Discard
 stale notes, rebuild missing context and flag unknowns. Notes grant no
