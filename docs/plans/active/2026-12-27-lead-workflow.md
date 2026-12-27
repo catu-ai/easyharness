@@ -1,6 +1,7 @@
 ---
 template_version: 0.3.0
-created_at: 2026-12-27T17:27:00+08:00
+created_at: "2026-12-27T17:27:00+08:00"
+approved_at: "2026-12-27T17:27:32+08:00"
 source_type: direct_request
 source_refs: []
 size: M
@@ -36,7 +37,7 @@ establishes even if all local notes are gone.
 
 ## Acceptance Criteria
 
-- [ ] Independent Codex baselines cover discussion, corrections and concrete delegation.
+- [x] Independent Codex baselines cover discussion, corrections and concrete delegation.
 - [ ] Lead can take over mid-discussion, delegate attention and preserve decisions.
   Both installation layouts refresh cleanly without increasing installed word count.
 - [ ] A paired trial distinguishes handoff with notes from Git-only recovery,
@@ -57,7 +58,7 @@ establishes even if all local notes are gone.
 
 ### Step 1: Establish two baselines
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Reproducible starting cases with real desktop threads and independent workers.
 - Covers: Baseline comparisons.
 - Check: Record actual actions, discussion boundaries and worker deliverables.
