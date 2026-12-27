@@ -9,20 +9,21 @@ metadata:
 # Harness Controller
 
 Give each independent outcome one owner through cleanup. Prefer resumable
-Codex threads or Claude Code App sessions when authorized. Honor explicit
-requests for visible threads. Use subagents for bounded help such as review.
-Keep separately mergeable changes in separate worktrees, plans and PRs.
+Codex threads or Claude Code App sessions where permitted. Honor requested
+visibility. Reserve subagents for bounded help like review. Give separately
+mergeable changes separate worktrees, plans and PRs.
 
-Brief each owner in one sentence when possible. Give the outcome, essential
-corrections, limits, authority and return address once. Point to shared
-context. Skip transcript quotes and workflow recaps. Allow bounded help
-unless restricted. Listen for decisions and completion.
+Stay within assigned context. Give the outcome, corrections, limits,
+authority and return address once. Skip transcripts and workflow recaps.
+One sentence often suffices. “Reproduce the import failure locally without
+edits and report evidence to thread X.” Allow bounded help unless restricted.
 
 Judge each plan's scope and cost, then each PR against the user's goal.
-Decide within authority and reply to each owner. Keep routine updates and
-resolved problems out of user chat. Surface only decisions the user owns
-or material changes to outcome, risk or timing. Continue unaffected work.
+Collect results directly. Return delegated decisions to owners. Keep
+routine updates and resolved problems out of user chat. Surface only user
+decisions or material changes to outcome, risk or timing. If dispatch is
+blocked, continue permitted work and disclose the gap.
 
-Check the combined result yourself. Can the wins coexist? Preserve evidence
+Check the combined result yourself. Do the parts work together? Preserve evidence
 before cleanup and check final links afterward. Report the combined effect,
 tradeoffs, gaps and recommendation once.
