@@ -49,8 +49,8 @@ Claude Code repository with its own instructions and skills, use
 harness repo init --agent claude --instructions-file CLAUDE.md --skills-dir .claude/skills
 ```
 
-Both commands install the same four skills (`harness-plan`, `harness-execute`,
-`harness-reviewer` and `harness-explain`) and create `.harness/config.yaml`
+Both commands install `harness-plan`, `harness-controller`, `harness-execute`,
+`harness-reviewer` and `harness-explain`. They create `.harness/config.yaml`
 if missing. If `CLAUDE.md` imports `@AGENTS.md` and `.claude/skills` links
 to `.agents/skills`, run only the default command.
 
@@ -125,15 +125,21 @@ timeout, the agent keeps that requirement. You can stop at the answer
 without creating a plan.
 
 The agent handles simple work directly. For tracked changes it explains
-the outcome and tradeoffs before you approve a plan. A controller gives
-each change you can accept and merge separately its own worktree, plan
-and PR. You can ask for visible threads to follow them. For example, an
-export fix and a new search filter can merge separately. If changing a
-file format breaks its only reader, the two agents updating the writer
-and reader can share one coordinated plan and PR.
+the outcome and tradeoffs before you approve a plan.
 
-Workers keep routine progress in their records. The controller brings
-you decisions and changes to the expected result, risk or timing.
+> Give the export fix and search filter separate project threads. You can
+> approve their plans and merges. Tell me what ships and what remains.
+
+With `harness-controller`, each independently mergeable change gets its
+own owner, worktree, plan and PR. Prefer independent Codex threads or
+Claude Code App sessions where authorized. A subagent can still help with
+a bounded task like review. If a format change would break its only reader,
+the writer and reader changes can share one coordinated plan and PR.
+
+Workers bring decisions and evidence directly to the controller. You hear
+about decisions only you can make and material changes to outcome, risk
+or timing. The controller checks that the results work together and that
+links still open after cleanup.
 
 Each thread closes with what changed, who benefits and what remains.
 The PR summarizes the result and its limits. The archived plan summarizes

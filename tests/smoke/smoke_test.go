@@ -324,7 +324,7 @@ func TestInitBootstrapsFreshRepository(t *testing.T) {
 
 func TestInitRetiresManagedSkillsInBothLayouts(t *testing.T) {
 	retired := []string{"harness-discovery", "harness-land"}
-	want := []string{"harness-execute", "harness-explain", "harness-plan", "harness-reviewer"}
+	want := []string{"harness-controller", "harness-execute", "harness-explain", "harness-plan", "harness-reviewer"}
 	for _, layout := range []struct {
 		agent, instructions, skills string
 	}{

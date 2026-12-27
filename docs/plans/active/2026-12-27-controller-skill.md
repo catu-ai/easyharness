@@ -1,6 +1,7 @@
 ---
 template_version: 0.3.0
-created_at: 2026-12-27T11:34:25+08:00
+created_at: "2026-12-27T11:34:25+08:00"
+approved_at: "2026-12-27T11:34:47+08:00"
 source_type: direct_request
 source_refs: []
 size: S
@@ -32,7 +33,7 @@ should suffice without the user relaying decisions or piecing together results.
 
 ## Acceptance Criteria
 
-- [ ] The pack installs the controller and retains review, approval and recovery boundaries with fewer total instruction words and lines than v0.8.0.
+- [x] The pack installs the controller and retains review, approval and recovery boundaries with fewer total instruction words and lines than v0.8.0.
 - [ ] Fresh Codex threads run the same short request on both packs. Record delegation, attention cost, combined correctness, evidence usability and limits.
 
 ## Review Focus
@@ -48,7 +49,7 @@ should suffice without the user relaying decisions or piecing together results.
 
 ### Step 1: Route independent work to a controller
 
-- Done: [ ]
+- Done: [x]
 - Outcome: Short briefs, durable owners, delegated decisions and one combined handoff fit the existing budget.
 - Covers: Installed guidance and authority boundaries.
 - Check: Compare the whole pack, run sync and installation tests and repo validation.
