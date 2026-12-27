@@ -1,26 +1,25 @@
 ---
 name: harness-execute
-description: Implement and publish an approved plan, merge with separate authorization or resume after a merge.
+description: Implement and publish approved work, merge with separate authorization or resume after merge.
 ---
 
 # Harness Execute
 
-Run `harness status` and read the root plan. Resume at the current node
-without routine prompts. At `plan`, run `harness execute start` only with
-approval or return to `harness-plan`. At `await_merge` or `land`, go to
-[Merge and recovery](#merge-and-recovery).
+Run `harness status`, read the root plan and resume without routine prompts.
+At `plan`, run `harness execute start` only with approval or return to
+`harness-plan`. At `await_merge` or `land`, jump to [recovery](#merge-and-recovery).
 
-For coordinated work use `harness status --plan <id-or-path>`. Respect
-dependencies, complete each child's steps and Result, and run the lifecycle
+For coordinated work use `harness status --plan <id-or-path>`. Honor
+dependencies, finish each child's steps and Result, and run the lifecycle
 only on the root.
 
 Check behavior against the request and corrections. Resolve reversible
 choices within scope. Flag consequential deviations early. Get approval
-before material changes and continue independent work meanwhile.
+before material changes while continuing independent work.
 
-Test success and failure paths with the repository's checks. Tie evidence
-to the tested candidate and recheck affected behavior after edits. Mark
-completed steps and acceptance criteria, then commit the candidate.
+Test success and failure with repo checks. Tie evidence to the tested
+candidate. Recheck affected behavior after edits. Mark completed steps
+and acceptance criteria, then commit the candidate.
 
 1. Obtain [independent review](references/review-orchestration.md).
 2. [Close out and archive](references/closeout-and-archive.md).
@@ -28,31 +27,25 @@ completed steps and acceptance criteria, then commit the candidate.
 
 ## Merge and recovery
 
-At `execution/finalize/await_merge` or `land`, verify the recorded PR,
-target branch and reviewed candidate on the forge.
+Verify the recorded PR, target branch and reviewed candidate on the forge.
 
-- **Open PR.** Recheck CI, sync and mergeability. Resolve drift and renew
-  testing and review if the candidate changes. Without separate merge
-  authority, send the decision owner the PR link and recommendation,
-  then wait. For a delegated decision, review the PR and state your
-  judgment. Merge only with approval using the agreed strategy.
-- **Merged but unrecorded.** Record the confirmed merge immediately
-  with `harness land --pr <url> [--commit <sha>]` before cleanup, sync
-  or checkout changes. Never merge again.
-- **In `land`.** The merge is recorded. Finish authorized cleanup and
-  sync. Post only material follow-up and close only resolved issues.
-  Run `harness land complete` and confirm `idle` with landed context.
-  Complete any authorized rollout.
+- **Open.** Recheck CI, sync and mergeability. Resolve drift. Renew testing
+  and review for changes. Without merge authority send the decision owner
+  the PR link and recommendation, then wait. If delegated, review the PR
+  and state your judgment. Merge only with approval using the agreed strategy.
+- **Merged but unrecorded.** Never merge again. Immediately run
+  `harness land --pr <url> [--commit <sha>]` before cleanup, sync or checkout changes.
+- **In `land`.** Finish authorized cleanup and sync. Post only material
+  follow-up. Close only resolved issues. Run `harness land complete`.
+  Confirm `idle` with landed context. Complete authorized rollout.
 
 ## Handoff
 
-Assume the reader sees only this reply. Show the before and after, even
-if blocked. Say what users can do and how. Distinguish merged, released
-and deployed. Explain consequential deviations, your judgment, uncertainty
-that could change it and what remains. Check what took effect. A CLI
-upgrade can leave old skills installed.
+Make the reply stand alone. Show before and after even if blocked, what
+users can do and how. Explain consequential deviations, judgment, remaining
+work and uncertainty that could change the decision. Distinguish merged,
+released and deployed. Check actual effects. Upgrading the CLI can leave
+old skills installed.
 
-Workers follow the outcome with a recommendation and evidence links for
-the controller. Controllers explain the combined effect and tradeoffs once.
-Name both approaches. Verify the baseline, distinguishing historical,
-rerun and matched results. Use `harness-explain` for harder comparisons.
+Name both approaches. Verify whether comparisons use historical, rerun
+or matched results. Use `harness-explain` for harder comparisons.
