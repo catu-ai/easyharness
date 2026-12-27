@@ -34,7 +34,7 @@ should suffice without the user relaying decisions or piecing together results.
 ## Acceptance Criteria
 
 - [x] The pack installs the controller and retains review, approval and recovery boundaries with fewer total instruction words and lines than v0.8.0.
-- [ ] Fresh Codex threads run the same short request on both packs. Record delegation, attention cost, combined correctness, evidence usability and limits.
+- [x] Fresh Codex threads run the same short request on both packs. Record delegation, attention cost, combined correctness, evidence usability and limits.
 
 ## Review Focus
 
@@ -56,7 +56,7 @@ should suffice without the user relaying decisions or piecing together results.
 
 ### Step 2: Compare actual thread behavior
 
-- Done: [ ]
+- Done: [x]
 - Outcome: A paired run distinguishes observed behavior from claims about general reliability.
 - Covers: Short request, worker briefs, attention and usable results.
 - Check: Inspect actual thread messages, independent assignments, local evidence and conclusions against fixed inputs.
@@ -67,6 +67,38 @@ should suffice without the user relaying decisions or piecing together results.
 - Use isolated local analysis with no real trial PRs. Count visible updates separately from
   requests for user intervention. Measure actual worker briefs, check links after handoff
   and note any platform limits or confounds.
+
+### Trial observations
+
+Eight fresh Codex desktop controllers (GPT-6.3 Astra, ultra) used paired
+local worktrees and the [export case](../../testing/agent-behavior.md#one-export-configuration).
+Only managed instructions and skills differed between paired file trees. Each used
+the same short Chinese request within its pair, without naming the skill.
+All four candidates read it. Ten real worker threads returned results.
+Every controller correctly rejected all pools and produced a local report.
+
+| Request | v0.8.0 | Candidate |
+| --- | --- | --- |
+| Dispatch, 76 characters | 224 + 225 | Initial guidance, 673 + 679 and two follow-up messages |
+| Dispatch restricted to the group, 85 characters | 450 + 453 | Intermediate guidance, requested permission again and delivered solo |
+| Inherit two workers' reports, no dispatch | 771 drafted | Final guidance, 364 drafted |
+| Repeat original dispatch, 76 characters | 208 + 202 | Final guidance, 183 + 183 |
+
+Figures count Unicode characters in initial worker prompts including paths
+and routing. Drafts exclude Markdown quote markers. The first candidate
+repeated the request and addresses. We replaced vague brevity advice with
+an example and clarified what to do if dispatch is blocked.
+
+The final live pair each opened two independent threads, posted two visible
+updates including the introduction, requested no user decisions and sent
+no follow-up messages. Both final reports reproduced from copied local data.
+The handoff replay had two updates on baseline and three on the candidate.
+The restricted candidate counted the parent as part of its group, read it
+and asked for authority before proceeding locally. Several controllers,
+including both final live controllers, read parent history. Only the handoff
+pair isolated both sides from parent messages. This was not a blind trial.
+One matched run per variant cannot establish lower interruption rates.
+This exercised local analysis, not production PRs or Claude Code App.
 
 ## Closeout
 
