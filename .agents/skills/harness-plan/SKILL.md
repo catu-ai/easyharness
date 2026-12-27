@@ -23,8 +23,8 @@ Honor explicit requirements to match historical reports.
 ## Choose how to deliver
 
 One current plan per worktree. Use `harness-controller` for independent
-deliveries. Default to the ordinary template. Reserve `--lightweight`
-for one explicitly approved low-risk XXS change and `--coordinated` for
+deliveries. Default to ordinary plans. Require explicit human approval
+for `--lightweight` (one low-risk XXS change). Reserve `--coordinated` for
 parallel agent-owned parts that must ship together. Use `--subplan` for
 flat children in `supplements/<root-stem>/subplans/`. Only the root owns
 approval and the candidate lifecycle.
