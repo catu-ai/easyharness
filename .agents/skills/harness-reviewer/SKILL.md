@@ -1,6 +1,6 @@
 ---
 name: harness-reviewer
-description: Independently review a captured finalize candidate and submit its integrated judgment. Only for the assigned reviewer, never the controller or advisors.
+description: Independently review a captured candidate and submit judgment. Assigned reviewer only.
 metadata:
     easyharness-managed: "true"
     easyharness-version: dev
@@ -13,7 +13,7 @@ Do not edit tracked files or start rounds. Check the original request and
 corrections against both the plan and actual behavior. Could a plausible
 substitute satisfy the plan but fail the user? Show a concrete case. Separate
 an inferred preference from a firm constraint. Report material conflicts with
-the approved scope to the controller.
+the approved scope to the plan owner.
 
 For comparisons, verify the baseline behind the claimed difference. Can a
 reader tell what each option does from the result or figure alone?
@@ -46,4 +46,4 @@ Edit the supplied `submission_path` in place. Findings may be empty.
 For each `artifacts.unresolved_blocking_findings` item, add a
 `resolutions` entry with its exact `finding_id`,
 `status` (`resolved` or `unresolved`) and supporting `details`. Run the supplied
-submit command yourself from that root. Report the result to the controller.
+submit command yourself from that root. Report to the plan owner.

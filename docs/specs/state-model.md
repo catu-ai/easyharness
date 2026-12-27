@@ -167,7 +167,7 @@ Agents and scripts should resolve these roots with
   append-only artifacts
 
 These CLI-owned JSON artifacts are disposable runtime state, but they still
-need crash-safe persistence so the controller can trust `harness status` after
+need crash-safe persistence so the plan owner can trust `harness status` after
 any interrupted or overlapping command.
 
 ### Agents Must Not Directly Edit
@@ -340,7 +340,7 @@ snapshot update.
 
 The plan is already archived, but merge readiness still depends on external
 handoff facts recorded through `publish`, `ci`, and `sync` evidence. For
-lightweight work, this phase is also where status should remind the controller
+lightweight work, this phase is also where status should remind the plan owner
 to leave the agreed repo-visible breadcrumb. A PR body can satisfy that
 breadcrumb when it is a readable merge memo that explains what changed, why the
 branch is mergeable, and why the lightweight path was appropriate. Passing
@@ -387,7 +387,7 @@ work remains in `land` until `harness land complete` intentionally restores
   subagents without creating review state.
 - Finalize review always creates one integrated reviewer for the complete
   candidate. The fixed standard rubric and plan `Review Focus` are automatic;
-  the controller cannot omit or select them.
+  the plan owner cannot omit or select them.
 - The reviewer may create bounded advisor subagents but remains the sole
   reviewer and submission owner. Advisors have no harness slot, role, finding
   provenance, or aggregate participation.
@@ -466,7 +466,7 @@ PR identity fails closed.
 If checks are unreadable but merge state is clear, refresh may write `sync`
 evidence while degrading `ci`; the reverse is also allowed. If a domain is
 unavailable, ambiguous, or unsupported, refresh should leave that evidence
-domain untouched and guide the controller back to manual
+domain untouched and guide the plan owner back to manual
 `harness evidence submit`.
 
 `harness status` remains a read-only snapshot resolver. Status may recommend a
@@ -490,7 +490,7 @@ Reopen must preserve audit history:
 - replace reopen-sensitive summaries with explicit update-required placeholders
 - keep it obvious that the plan was once archived and is no longer current
 
-When reopen mode is `new-step`, the controller should add the new step after
+When reopen mode is `new-step`, the plan owner should add the new step after
 reopen and continue execution at that new step's `implement` node. Once that
 first reopened step has been added, the `new-step` requirement is considered
 consumed: later finalize-time findings should repair the latest reopened work
@@ -540,6 +540,6 @@ or branch cleanup.
 - selected supporting facts
 - concrete next actions ordered by likely workflow need
 
-Status output should explain where the controller is now and what kind of work
+Status output should explain where the plan owner is now and what kind of work
 that node implies. It should not recreate v0.1 by reintroducing parallel
 top-level lifecycle fields.

@@ -49,7 +49,7 @@ Claude Code repository with its own instructions and skills, use
 harness repo init --agent claude --instructions-file CLAUDE.md --skills-dir .claude/skills
 ```
 
-Both commands install `harness-plan`, `harness-controller`, `harness-execute`,
+Both commands install `harness-plan`, `harness-lead`, `harness-execute`,
 `harness-reviewer` and `harness-explain`. They create `.harness/config.yaml`
 if missing. If `CLAUDE.md` imports `@AGENTS.md` and `.claude/skills` links
 to `.agents/skills`, run only the default command.
@@ -58,7 +58,7 @@ Upgrading the CLI leaves installed instructions and skills in place.
 **Move personal files out of managed skill directories before refreshing**
 or they may be deleted. Rerun the original command for each distinct
 layout to refresh instructions and skills together, then restart the agent.
-This removes the old managed Discovery and Land skills.
+Refresh also removes retired managed skills.
 
 Use `--dry-run` to list planned actions or preview the text changes with
 `--diff` first. For custom targets, use `--file` for instructions and
@@ -127,25 +127,38 @@ without creating a plan.
 The agent handles simple work directly. For tracked changes it explains
 the outcome and tradeoffs before you approve a plan.
 
-> Give the export fix and search filter separate project threads. You can
-> approve their plans and merges. Tell me what ships and what remains.
+> Take the lead. Keep the export streaming as we discussed. Give the fix
+> and the search filter separate threads. You can approve their plans and
+> merges. Tell me what ships and what remains.
 
-With `harness-controller`, each independently mergeable change gets its
+With `harness-lead`, each independently mergeable change gets its
 own owner, worktree, plan and PR. Prefer independent Codex threads or
 Claude Code App sessions where authorized. A subagent can still help with
 a bounded task like review. If a format change would break its only reader,
 the writer and reader changes can share one coordinated plan and PR.
 
-Workers bring decisions and evidence directly to the controller. You hear
+The lead carries earlier corrections into the brief and checks the result
+against them. If a longer timeout was ruled out because it still loads every
+row, that decision should reach both the implementer and the reviewer.
+Workers bring decisions and evidence directly to the lead. You hear
 about decisions only you can make and material changes to outcome, risk
-or timing. The controller checks that the results work together and that
+or timing. The lead checks that the results work together and that
 links still open after cleanup.
+
+For sustained work, the lead keeps a disposable board per topic in the
+main worktree’s configured runtime when permitted. The first entry in
+`git worktree list --porcelain` identifies the main worktree in a non-bare
+repository. Keep the next action and owner visible. Separate decisions
+from tentative ideas and move durable constraints into tracked plans or
+specs. A new lead can reconstruct the work from Git, PRs and current
+assignments. Missing notes never imply approval. Ask only about unresolved
+choices that affect the outcome.
 
 Each thread closes with what changed, who benefits and what remains.
 The PR summarizes the result and its limits. The archived plan summarizes
 validation, with detailed evidence stored locally. Merging requires separate
 approval. You can explicitly delegate the plan decision, the merge decision
-or both for a particular task. The controller reviews each delegated step
+or both for a particular task. The lead reviews each delegated step
 and explains the decision.
 
 Use `harness-execute` to resume after an interruption. If the PR has

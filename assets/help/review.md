@@ -4,7 +4,7 @@ Every completed standard candidate receives one independent integrated
 finalize review. The reviewer owns the complete judgment across correctness,
 acceptance, failure and permission behavior, tests and evidence, contracts,
 scope, and residual risk. Harness automatically includes the plan's
-`Review Focus`; the controller does not select dimensions or write a review
+`Review Focus`; the plan owner does not select dimensions or write a review
 spec.
 
 Start review after every tracked step is done:
@@ -29,7 +29,7 @@ cd "$project_root" && harness review submit --round "$round_id" --by integrated 
 
 Two worktrees can share a round ID and commit. Only the assigned absolute
 file works. If the worktree is wrong, retry from the original root with the
-same input. The controller checks `harness status` there for the decision.
+same input. The plan owner checks `harness status` there for the decision.
 
 A valid submission records the decision and coverage atomically; there is no
 separate aggregate command. Candidate changes after the captured git head are

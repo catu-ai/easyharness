@@ -116,7 +116,7 @@
         "instructions",
         "submission_path"
       ],
-      "description": "ReviewHandle is the sole integrated reviewer handoff returned by `harness review start`. Reviewer topology is fixed rather than selected by the controller."
+      "description": "ReviewHandle is the sole integrated reviewer handoff returned by `harness review start`. Reviewer topology is fixed rather than selected by the plan owner."
     },
     "ReviewStartArtifacts": {
       "properties": {
