@@ -131,8 +131,10 @@ content and acceptance, not autonomous thread creation.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-27T17:42:18+08:00
+- Revision: 1
+- Validation: Twenty desktop trials, isolated Git recovery of both final boards, six installation paths, release validation, vet, module and generated artifact checks passed.
+- Review: Independent full review passed at ad4cef5 with no findings. The reviewer also verified that a personal skill using the new name stops refresh without writes.
+- Delivered: Five managed skills with Lead replacing Controller, explicit intent handoff, disposable coordination boards and reproducible examples.
+- Not Delivered: No release, downstream rollout, Claude Code App trial or autonomous dispatch benchmark.
 - Follow-Up Issues: NONE
