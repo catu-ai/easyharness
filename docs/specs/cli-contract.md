@@ -506,17 +506,17 @@ Contract:
 - if review metadata cannot be recovered safely, degrade conservatively rather
   than writing a fallback cache answer into local state
 - when an active review round is in flight, surface the round ID, reviewed
-  commit, integrated reviewer handoff, and submission path another controller
+  commit, integrated reviewer handoff, and submission path another plan owner
   needs without reopening internal control files
 - once all steps and acceptance criteria are complete, surface archive blockers
   early through a structured `blockers` list plus repair-first next actions
-  instead of making the controller learn them only from `harness archive`
+  instead of making the plan owner learn them only from `harness archive`
 - surface stale or unknown remote freshness as warnings and next actions rather
   than as a derived state layer
 - treat recorded publish evidence as the authoritative remote handoff identity:
   when the latest publish evidence has a PR URL, later read-only remote
   observation should anchor on that PR URL; when it does not, status should
-  steer the controller to open or update the PR and record publish evidence
+  steer the plan owner to open or update the PR and record publish evidence
   rather than guessing a PR from the current branch
 - for archived publish and await-merge handoff states, default to live
   read-only observation of the recorded PR URL when that URL is available and
@@ -551,7 +551,7 @@ Contract:
   runtime root resolved by `harness repo config get paths.local_runtime`
   records a landed candidate, return
   `state.current_node: idle` with landed context in `artifacts`
-- when the current plan uses the lightweight profile, remind the controller to
+- when the current plan uses the lightweight profile, remind the plan owner to
   leave the agreed repo-visible breadcrumb, such as a readable PR body merge
   memo explaining what changed, why the branch is mergeable, and why the
   lightweight path was used
@@ -560,7 +560,7 @@ Contract:
 - if an active finalize round or unresolved blocking finding exists, put its
   reviewer or repair guidance first in `next_actions`
 - if finalize review metadata cannot be recovered safely, keep the current
-  node conservative and steer the controller toward repairing the artifacts
+  node conservative and steer the plan owner toward repairing the artifacts
   or establishing a new full review root
 - treat `state.json` as a control-plane artifact for cross-command runtime
   state, not as a cache of the latest resolved node or evidence pointers
@@ -647,7 +647,7 @@ Purpose:
 - record the integrated reviewer's complete judgment and finish the active
   review round atomically
 
-This command belongs to the independent reviewer subagent, not the controller.
+This command belongs to the independent reviewer subagent, not the plan owner.
 
 Contract:
 
@@ -749,10 +749,10 @@ Post-archive merge readiness additionally requires:
 
 The PR URL recorded in publish evidence is the remote handoff anchor for later
 read-only PR and CI observation. Local branch, commit, upstream, and remote
-repository facts are context only; they may explain why a controller needs to
+repository facts are context only; they may explain why a plan owner needs to
 repair or refresh evidence, but they must not replace the explicit PR URL or
 trigger branch-based PR discovery. If no PR URL has been recorded, the
-controller should continue the existing manual publish path and record evidence
+plan owner should continue the existing manual publish path and record evidence
 once the PR or handoff target exists.
 
 When `harness status` observes a recorded PR through `gh`, it must treat `gh`
@@ -887,9 +887,9 @@ Important note:
 - `harness archive` changes tracked files locally for every profile because
   the active tracked plan is removed from the active plan root resolved by
   `harness repo config get paths.plans.active`
-- the controller agent should commit and push the archive change before
+- the plan owner should commit and push the archive change before
   treating the candidate as truly waiting for merge approval
-- the controller agent should also update the agreed repo-visible breadcrumb
+- the plan owner should also update the agreed repo-visible breadcrumb
   for `lightweight` before treating the candidate as truly waiting for merge
   approval; a PR body breadcrumb should read as a merge memo rather than a raw
   validation command log
@@ -905,7 +905,7 @@ Important note:
   appear, use `harness reopen --mode <finalize-fix|new-step>`
 - merge actor, merge timestamp, and other land-only notes belong to forge
   history or conditional post-merge handoff rather than the archived plan
-- if deferred items exist, the controller agent should replace `NONE` in
+- if deferred items exist, the plan owner should replace `NONE` in
   `Follow-Up Issues` with a concrete issue URL or `#number` before archive
   completes
 
@@ -983,7 +983,7 @@ Contract:
 
 - require the current plan to already be archived before refreshing evidence
 - require latest publish evidence to record a supported PR URL; if it does not,
-  do not infer a PR from the current branch and steer the controller to
+  do not infer a PR from the current branch and steer the plan owner to
   publish or manual evidence submit
 - use `gh` only for read operations against the recorded PR URL
 - classify readable PR checks into `ci` evidence: passing checks become
@@ -1078,9 +1078,9 @@ Contract:
 
 The CLI does not own subagent spawning.
 
-The controller agent launches exactly one independent integrated reviewer. In
+The plan owner launches exactly one independent integrated reviewer. In
 Codex, that means using `spawn_agent` rather than trying to do reviewer work in
-the controller thread. The reviewer skill owns the complete fixed rubric,
+the plan owner’s thread. The reviewer skill owns the complete fixed rubric,
 automatic plan review focus, optional nested advisors, and the final call to
 `harness review submit`.
 
@@ -1088,7 +1088,7 @@ In current Codex collaboration, a completed reviewer remains available but
 needs no close operation. A later narrow repair with materially the same
 candidate responsibility may trigger that idle reviewer with `followup_task`;
 broader or changed scope should use a fresh `spawn_agent`.
-Controllers wait for mailbox updates with `wait_agent` and inspect agent state
+Plan owners wait for mailbox updates with `wait_agent` and inspect agent state
 with `list_agents`; neither review artifacts nor this CLI contract invent a
 runtime-specific resume/close protocol.
 

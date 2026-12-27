@@ -357,7 +357,7 @@ func (s Service) snapshotSelectedSubplan(rootPath string, rootDoc *plan.Document
 	case rootDoc.DerivedPlanStatus() == "active" && !rootDoc.ExecutionStarted(rootState):
 		result.State.CurrentNode = "plan"
 		result.Summary = fmt.Sprintf("Subplan %s belongs to a coordinated root whose execution has not started yet.", selected.ID)
-		result.NextAction = []NextAction{{Command: nil, Description: "Wait for the controller to start execution for the approved coordinated root."}}
+		result.NextAction = []NextAction{{Command: nil, Description: "Wait for the root plan owner to start execution for the approved coordinated root."}}
 	case selected.Completed():
 		result.State.CurrentNode = "execution/complete"
 		result.Summary = fmt.Sprintf("Subplan %s has completed its ordered steps and final result.", selected.ID)
@@ -1092,7 +1092,7 @@ func buildNextActions(node string, facts *Facts, reviewCtx *reviewContext, block
 			return []NextAction{{Command: nil, Description: "Create at least one flat subplan inside the coordinated root package before continuing execution."}}
 		}
 		return []NextAction{
-			{Command: nil, Description: "Continue the runnable subplans in parallel where their file ownership does not overlap, and serialize Git mutations through the controller."},
+			{Command: nil, Description: "Continue the runnable subplans in parallel where their file ownership does not overlap, and serialize Git mutations through the root plan owner."},
 			{Command: strPtr("harness status --plan <subplan-id-or-path>"), Description: "Inspect one subplan's ordered steps and unresolved dependencies without changing the current root plan."},
 		}
 	case "execution/finalize/review":

@@ -37,7 +37,7 @@ func TestRenderReviewExplainsIntegratedDecisionAndRepairDelta(t *testing.T) {
 	}
 	for _, want := range []string{
 		"complete judgment",
-		"controller does not select dimensions",
+		"plan owner does not select dimensions",
 		"advisor subagents",
 		"separate aggregate command",
 		"linked delta",

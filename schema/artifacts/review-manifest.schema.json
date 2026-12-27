@@ -43,7 +43,7 @@
         },
         "anchor_sha": {
           "type": "string",
-          "description": "AnchorSHA is the controller-chosen git commit anchor recorded for delta review when the round uses one."
+          "description": "AnchorSHA is the Git commit anchor recorded for delta review when the round uses one."
         },
         "reviewed_head_sha": {
           "type": "string",

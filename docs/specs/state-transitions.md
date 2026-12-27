@@ -24,7 +24,7 @@ their subplans use ordered child steps internally.
 
 Root or child steps are implementation and validation boundaries. They never
 create formal review nodes. Coordinated children may progress concurrently but
-share one candidate and controller-owned Git integration. Intermediate
+share one candidate and Git integration by the root owner. Intermediate
 uncertainty uses focused validation or ordinary advisor subagents; the
 independent harness review belongs to the complete root candidate.
 
@@ -47,7 +47,7 @@ a replacement full root. A human may also request a full root for a material
 design, scope, or risk change. An unfinished round may be explicitly aborted without
 deleting its history or changing prior coverage. The sole reviewer submission
 verifies the captured HEAD and completes
-the decision and coverage transaction without a controller aggregate action.
+the decision and coverage transaction without a manual aggregation step.
 
 ## Archive, Publish, and Land
 
@@ -76,7 +76,7 @@ start and advisor progress do not create extra public nodes.
   graph, or Closeout placeholders
 - using child-specific approval, execute-start, review, archive, publish, or
   land as if a subplan owned an independent candidate
-- treating an advisor as the formal reviewer or controller
+- treating an advisor as the formal reviewer or plan owner
 - replacing a narrow linked delta with a ceremonial full review without a
   material coverage invalidation
 - reaching `await_merge` without current remote evidence

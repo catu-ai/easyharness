@@ -87,5 +87,5 @@ work rather than release gates.
 
 State-preserving implementation, validation, reviewer investigation, Closeout
 preparation, evidence refresh, and land bookkeeping do not appear as separate
-transitions. In particular, step review and controller aggregate are no longer
+transitions. In particular, step review and manual aggregation are no longer
 workflow nodes or commands.

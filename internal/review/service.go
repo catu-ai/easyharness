@@ -570,7 +570,7 @@ func (s Service) Submit(roundID, reviewerName, inputPath string) SubmitResult {
 		NextAction: []NextAction{
 			{
 				Command:     nil,
-				Description: "Report the completed review decision to the controller and end the reviewer thread.",
+				Description: "Report the completed review decision to the plan owner and end the reviewer thread.",
 			},
 		},
 	}

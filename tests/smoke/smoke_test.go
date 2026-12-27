@@ -323,8 +323,8 @@ func TestInitBootstrapsFreshRepository(t *testing.T) {
 }
 
 func TestInitRetiresManagedSkillsInBothLayouts(t *testing.T) {
-	retired := []string{"harness-discovery", "harness-land"}
-	want := []string{"harness-controller", "harness-execute", "harness-explain", "harness-plan", "harness-reviewer"}
+	retired := []string{"harness-controller", "harness-discovery", "harness-land"}
+	want := []string{"harness-execute", "harness-explain", "harness-lead", "harness-plan", "harness-reviewer"}
 	for _, layout := range []struct {
 		agent, instructions, skills string
 	}{
@@ -334,8 +334,8 @@ func TestInitRetiresManagedSkillsInBothLayouts(t *testing.T) {
 		t.Run(layout.agent, func(t *testing.T) {
 			w := support.NewWorkspace(t)
 			w.WriteFile(t, layout.instructions, []byte(`Local rules
-<!-- easyharness:begin version="v0.7.0" -->
-Use harness-discovery and harness-land.
+<!-- easyharness:begin version="dev" -->
+Use harness-controller, harness-discovery and harness-land.
 <!-- easyharness:end -->
 `))
 			skillFile := func(name string) string { return layout.skills + "/" + name + "/SKILL.md" }
@@ -345,7 +345,7 @@ name: `+name+`
 description: Retired skill.
 metadata:
   easyharness-managed: "true"
-  easyharness-version: v0.7.0
+  easyharness-version: dev
 ---
 `))
 			}

@@ -2,7 +2,7 @@ package contracts
 
 import "encoding/json"
 
-// ReviewStartOptions contains the only controller choice accepted by
+// ReviewStartOptions contains the only plan owner choice accepted by
 // `harness review start`. The ordinary path infers a full root or linked delta
 // from current finalize coverage; ForceFull deliberately resets that coverage.
 type ReviewStartOptions struct {
@@ -24,7 +24,7 @@ type ReviewManifest struct {
 	// Kind is the review kind for the round.
 	Kind string `json:"kind"`
 
-	// AnchorSHA is the controller-chosen git commit anchor recorded for delta
+	// AnchorSHA is the Git commit anchor recorded for delta
 	// review when the round uses one.
 	AnchorSHA string `json:"anchor_sha,omitempty"`
 
@@ -80,7 +80,7 @@ type ReviewAssignment struct {
 
 // ReviewHandle is the sole integrated reviewer handoff returned by
 // `harness review start`. Reviewer topology is fixed rather than selected by
-// the controller.
+// the plan owner.
 type ReviewHandle struct {
 	Instructions string `json:"instructions"`
 	ReviewFocus  string `json:"review_focus,omitempty"`

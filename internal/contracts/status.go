@@ -239,7 +239,7 @@ type StatusRemoteEvidence struct {
 }
 
 // StatusRemotePRSummary summarizes only remote pull request state that can
-// affect controller guidance.
+// affect plan owner guidance.
 type StatusRemotePRSummary struct {
 	// State is the provider PR state such as OPEN, CLOSED, or MERGED.
 	State string `json:"state,omitempty"`
