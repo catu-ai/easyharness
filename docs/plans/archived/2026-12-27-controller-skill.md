@@ -102,8 +102,10 @@ This exercised local analysis, not production PRs or Claude Code App.
 
 ## Closeout
 
-- Validation: PENDING_UNTIL_ARCHIVE
-- Review: PENDING_UNTIL_ARCHIVE
-- Delivered: PENDING_UNTIL_ARCHIVE
-- Not Delivered: PENDING_UNTIL_ARCHIVE
+- Archived At: 2026-12-27T11:47:38+08:00
+- Revision: 1
+- Validation: Repo validation, vet, module and generated asset checks passed. Both installation layouts preserved local rules through v0.8.0 refresh and a repeat run. Installed guidance including metadata fell from 305 lines and 2,158 words to 303 lines and 2,087 words.
+- Review: Independent full review caught ambiguous permission for lightweight plans. Restored explicit human approval of the profile itself. Linked delta review passed. Trials preceded this Plan-only wording correction. Controller guidance stayed unchanged.
+- Delivered: One optional controller skill, shorter shared guidance and an export case. Final paired live controllers used two real workers each and both refused to combine incompatible results.
+- Not Delivered: No CLI changes, release, downstream refresh or Claude Code App evaluation. The trials do not establish fewer interruptions.
 - Follow-Up Issues: NONE
